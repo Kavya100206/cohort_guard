@@ -48,11 +48,23 @@ class TestCLI(unittest.TestCase):
                     str(out_dir),
                     "--spec",
                     str(RESEARCH_SPEC),
-                    "--audit",
-                    "off",
                 ]
             )
             self.assertEqual(rc_q, 0)
+
+            with self.assertRaises(SystemExit) as ctx:
+                cli_main(
+                    [
+                        "query",
+                        "--db",
+                        str(out_dir),
+                        "--spec",
+                        str(RESEARCH_SPEC),
+                        "--audit",
+                        "off",
+                    ]
+                )
+            self.assertEqual(ctx.exception.code, 2)
 
 
 if __name__ == "__main__":

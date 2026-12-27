@@ -48,16 +48,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     query_p = sub.add_parser(
         "query",
-        help="Run a count-only JSON query spec against a clean DuckDB store.",
+        help="Run a count-only JSON query spec against a clean DuckDB store (disclosure auditor always on).",
     )
     query_p.add_argument("--db", required=True, help="Path to output directory containing clean.duckdb.")
     query_p.add_argument("--spec", required=True, help="Path to JSON query specification file.")
-    query_p.add_argument(
-        "--audit",
-        choices=("on", "off"),
-        default="on",
-        help="Enable or disable the persistent linear-algebra query auditor.",
-    )
 
     attack_p = sub.add_parser(
         "attack",
@@ -132,7 +126,7 @@ def _cmd_query(args: argparse.Namespace) -> int:
     res = query_counts(
         Path(args.db),
         spec,
-        audit_enabled=(args.audit == "on"),
+        audit_enabled=True,
     )
     print(json.dumps(res, indent=2))
     if res["status"] == "ok":

@@ -13,18 +13,18 @@ echo "=== 2. Reject log (no raw PII) ==="
 cat out_demo_fixture/rejects.csv
 
 echo "=== 3. Valid research query on fixture ==="
-"$PY" -m clinical query --db out_demo_fixture --spec specs/research_question.json --audit off
+"$PY" -m clinical query --db out_demo_fixture --spec specs/research_question.json
 
 echo "=== 4. Single-patient query (refused) ==="
 printf '{"filters":[{"type":"diagnosis","code":"99999999"}]}\n' > out_demo_fixture/rare.json
-"$PY" -m clinical query --db out_demo_fixture --spec out_demo_fixture/rare.json --audit off || true
+"$PY" -m clinical query --db out_demo_fixture --spec out_demo_fixture/rare.json || true
 
 rm -rf out_demo_fixture
 
 if [ -f "out/clean.duckdb" ]; then
   echo ""
   echo "=== 5. Real dataset research query ==="
-  "$PY" -m clinical query --db out --spec specs/research_question.json --audit off
+  "$PY" -m clinical query --db out --spec specs/research_question.json
 
   echo "=== 6. Differencing attack with audit OFF ==="
   "$PY" -m clinical attack --db out --audit off
