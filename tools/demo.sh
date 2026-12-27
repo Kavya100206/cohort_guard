@@ -20,3 +20,18 @@ printf '{"filters":[{"type":"diagnosis","code":"99999999"}]}\n' > out_demo_fixtu
 "$PY" -m clinical query --db out_demo_fixture --spec out_demo_fixture/rare.json --audit off || true
 
 rm -rf out_demo_fixture
+
+if [ -f "out/clean.duckdb" ]; then
+  echo ""
+  echo "=== 5. Real dataset research query ==="
+  "$PY" -m clinical query --db out --spec specs/research_question.json --audit off
+
+  echo "=== 6. Differencing attack with audit OFF ==="
+  "$PY" -m clinical attack --db out --audit off
+
+  echo "=== 7. Differencing attack with audit ON (fresh audit state) ==="
+  TMP_DB="$(mktemp -d)"
+  cp out/clean.duckdb "$TMP_DB/clean.duckdb"
+  "$PY" -m clinical attack --db "$TMP_DB" --audit on
+  rm -rf "$TMP_DB"
+fi
