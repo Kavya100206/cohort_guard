@@ -16,6 +16,7 @@ Key rules:
 
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -245,9 +246,13 @@ def normalize_unit_and_value(
     text_val: Optional[str] = None
     if val_str != "":
         try:
-            num_val = float(val_str)
+            parsed = float(val_str)
         except ValueError:
             text_val = val_str
+        else:
+            if not math.isfinite(parsed):
+                return "", None, None, "NON_FINITE_VALUE"
+            num_val = parsed
 
     if loinc in CANONICAL_UNIT_RULES:
         canonical_unit, allowed = CANONICAL_UNIT_RULES[loinc]

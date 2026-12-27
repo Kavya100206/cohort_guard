@@ -100,6 +100,51 @@ class TestNormalizeHelpers(unittest.TestCase):
         self.assertIsNone(v)
         self.assertEqual(txt, "Positive")
 
+    def test_reject_non_finite_lab_values(self) -> None:
+        for bad in ("NaN", "nan", "inf", "-inf", "Infinity", "1e500"):
+            for loinc, unit in (("4548-4", "%"), ("4548-4", "mmol/mol"), ("99999-9", "mg/dL")):
+                u, v, txt, err = normalize_unit_and_value(loinc, unit, bad)
+                self.assertEqual(err, "NON_FINITE_VALUE")
+                self.assertEqual(u, "")
+                self.assertIsNone(v)
+                self.assertIsNone(txt)
+
+    def test_pipeline_rejects_non_finite_observation_and_balances(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            _write_csv(
+                root / "patients.csv",
+                ["Id", "BIRTHDATE", "DEATHDATE", "STATE"],
+                [["p1", "1990-01-01", "", "MA"]],
+            )
+            _write_csv(
+                root / "conditions.csv",
+                ["START", "STOP", "PATIENT", "CODE", "DESCRIPTION"],
+                [],
+            )
+            _write_csv(
+                root / "medications.csv",
+                ["START", "STOP", "PATIENT", "CODE", "DESCRIPTION"],
+                [],
+            )
+            _write_csv(
+                root / "observations.csv",
+                ["DATE", "PATIENT", "CODE", "DESCRIPTION", "VALUE", "UNITS"],
+                [
+                    ["2020-01-01T00:00:00Z", "p1", "4548-4", "HbA1c", "NaN", "%"],
+                    ["2020-01-02T00:00:00Z", "p1", "4548-4", "HbA1c", "inf", "%"],
+                    ["2020-01-03T00:00:00Z", "p1", "4548-4", "HbA1c", "-inf", "mmol/mol"],
+                    ["2020-01-04T00:00:00Z", "p1", "4548-4", "HbA1c", "6.2", "%"],
+                ],
+            )
+            norm = normalize_staged(ingest_folder(root))
+            acc = norm.accounting["observations.csv"]
+            acc.assert_balanced()
+            self.assertEqual(acc.rows_read, 4)
+            self.assertEqual(acc.kept, 1)
+            self.assertEqual(acc.rejected, 3)
+            self.assertEqual(acc.rejected_by_reason.get("NON_FINITE_VALUE"), 3)
+
 
 class TestNormalizePipeline(unittest.TestCase):
     def test_all_rules_and_flags_and_accounting(self) -> None:
