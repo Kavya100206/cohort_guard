@@ -270,13 +270,15 @@ def normalize_unit_and_value(
 
     if loinc in CANONICAL_UNIT_RULES:
         canonical_unit, allowed = CANONICAL_UNIT_RULES[loinc]
-        if unit not in allowed:
+        allowed_lower = {k.lower(): v for k, v in allowed.items()}
+        unit_key = unit.lower()
+        if unit_key not in allowed_lower:
             return "", None, None, "UNKNOWN_UNIT"
-        scale, offset = allowed[unit]
+        scale, offset = allowed_lower[unit_key]
         if num_val is not None:
             converted = scale * num_val + offset
             return canonical_unit, converted, None, None
-        if unit != canonical_unit:
+        if unit_key != canonical_unit.lower():
             return "", None, None, "NON_NUMERIC_CONVERTIBLE_UNIT"
         return canonical_unit, None, text_val, None
 

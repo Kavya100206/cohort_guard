@@ -107,6 +107,27 @@ class TestNormalizeHelpers(unittest.TestCase):
         self.assertIsNone(v)
         self.assertEqual(txt, "Positive")
 
+    def test_unit_matching_case_insensitive(self) -> None:
+        u, v, _, err = normalize_unit_and_value("4548-4", "MMOL/MOL", "39")
+        self.assertIsNone(err)
+        self.assertEqual(u, "%")
+        self.assertAlmostEqual(v or 0.0, 0.09148 * 39 + 2.152, places=6)
+
+        u, v, _, err = normalize_unit_and_value("10834-0", "g/dl", "3.2")
+        self.assertIsNone(err)
+        self.assertEqual(u, "g/L")
+        self.assertAlmostEqual(v or 0.0, 32.0, places=6)
+
+        u, v, _, err = normalize_unit_and_value("6768-6", "[iu]/l", "75")
+        self.assertIsNone(err)
+        self.assertEqual(u, "U/L")
+        self.assertAlmostEqual(v or 0.0, 75.0, places=6)
+
+        u, v, _, err = normalize_unit_and_value("1742-6", "u/l", "40")
+        self.assertIsNone(err)
+        self.assertEqual(u, "U/L")
+        self.assertAlmostEqual(v or 0.0, 40.0, places=6)
+
     def test_reject_non_finite_lab_values(self) -> None:
         for bad in ("NaN", "nan", "inf", "-inf", "Infinity", "1e500"):
             for loinc, unit in (("4548-4", "%"), ("4548-4", "mmol/mol"), ("99999-9", "mg/dL")):
