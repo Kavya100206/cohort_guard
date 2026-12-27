@@ -102,6 +102,43 @@ class TestDateShift(unittest.TestCase):
                 c_off.close()
                 c_on.close()
 
+    def test_date_shift_extreme_dates_do_not_overflow(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td) / "data"
+            out_on = Path(td) / "on"
+            data_dir.mkdir()
+            out_on.mkdir()
+            with (data_dir / "patients.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["Id", "BIRTHDATE", "DEATHDATE", "STATE"])
+                w.writerow(["hi-pt", "2000-01-01", "", "MA"])
+                w.writerow(["lo-pt", "0001-01-01", "", "MA"])
+                w.writerow(["span-pt", "0001-01-01", "", "MA"])
+            with (data_dir / "conditions.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["START", "STOP", "PATIENT", "CODE", "DESCRIPTION"])
+                w.writerow(["9999-12-30", "", "hi-pt", "44054006", "Diabetes"])
+                w.writerow(["0001-01-01", "", "lo-pt", "44054006", "Diabetes"])
+                w.writerow(["0001-01-01", "9999-12-31", "span-pt", "44054006", "Diabetes"])
+            with (data_dir / "medications.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["START", "STOP", "PATIENT", "CODE", "DESCRIPTION"])
+                w.writerow(["9999-12-30T00:00:00Z", "", "hi-pt", "860975", "Metformin 500 MG"])
+            with (data_dir / "observations.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["DATE", "PATIENT", "CODE", "DESCRIPTION", "VALUE", "UNITS"])
+                w.writerow(["9999-12-31T00:00:00Z", "hi-pt", "4548-4", "HbA1c", "6.5", "%"])
+                w.writerow(["0001-01-02T00:00:00Z", "lo-pt", "4548-4", "HbA1c", "6.5", "%"])
+
+            norm = normalize_staged(ingest_folder(data_dir))
+            write_clean_duckdb(norm, out_on / DB_FILENAME, b"edge-salt", date_shift=True)
+            conn = duckdb.connect(str(out_on / DB_FILENAME), read_only=True)
+            try:
+                self.assertEqual(conn.execute("SELECT count(*) FROM observations").fetchone()[0], 2)
+                self.assertEqual(conn.execute("SELECT count(*) FROM conditions").fetchone()[0], 3)
+            finally:
+                conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

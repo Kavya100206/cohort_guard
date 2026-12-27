@@ -19,7 +19,7 @@ import os
 import re
 import secrets
 import tempfile
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -118,6 +118,25 @@ def _bulk_insert_table(
         )
 
 
+def _safe_patient_shift_days(
+    raw_pid: str,
+    salt: bytes,
+    min_date: Optional[date],
+    max_date: Optional[date],
+) -> int:
+    """Choose a per-patient day offset that stays inside [date.min, date.max] for every row."""
+    offset = derive_date_shift_days(raw_pid, salt)
+    if min_date is None or max_date is None:
+        return offset
+    lo_bound = (date.min - min_date).days
+    hi_bound = (date.max - max_date).days
+    if lo_bound <= offset <= hi_bound:
+        return offset
+    if lo_bound <= -offset <= hi_bound:
+        return -offset
+    return max(lo_bound, min(offset, hi_bound))
+
+
 def write_clean_duckdb(
     norm: NormalizedData,
     db_path: Path,
@@ -130,11 +149,42 @@ def write_clean_duckdb(
     if db_path.exists():
         db_path.unlink()
 
+    patient_date_bounds: Dict[str, List[date]] = {}
+    if date_shift:
+        def _record(pid: str, d: Optional[date]) -> None:
+            if d is None:
+                return
+            bounds = patient_date_bounds.get(pid)
+            if bounds is None:
+                patient_date_bounds[pid] = [d, d]
+            else:
+                if d < bounds[0]:
+                    bounds[0] = d
+                if d > bounds[1]:
+                    bounds[1] = d
+
+        for c in norm.conditions:
+            _record(c.raw_patient_id, c.start_date)
+            _record(c.raw_patient_id, c.stop_date)
+        for m in norm.medications:
+            _record(m.raw_patient_id, m.start_date)
+            _record(m.raw_patient_id, m.stop_date)
+        for (pid, _), (first_dt, _) in norm.first_drug_use.items():
+            _record(pid, first_dt)
+        for o in norm.observations:
+            _record(o.raw_patient_id, o.obs_date)
+
     pid_map: Dict[str, str] = {}
     shift_map: Dict[str, timedelta] = {}
     for raw_pid in sorted(norm.patients.keys()):
         pid_map[raw_pid] = pseudonymise_id(raw_pid, salt)
-        shift_days = derive_date_shift_days(raw_pid, salt) if date_shift else 0
+        if date_shift:
+            b = patient_date_bounds.get(raw_pid)
+            shift_days = _safe_patient_shift_days(
+                raw_pid, salt, b[0] if b else None, b[1] if b else None
+            )
+        else:
+            shift_days = 0
         shift_map[raw_pid] = timedelta(days=shift_days)
 
     conn = duckdb.connect(str(db_path))

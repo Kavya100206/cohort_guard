@@ -28,9 +28,16 @@ def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> None:
 class TestNormalizeHelpers(unittest.TestCase):
     def test_calendar_date_no_tz_conversion(self) -> None:
         self.assertEqual(parse_calendar_date("2020-05-01T23:59:59Z"), date(2020, 5, 1))
+        self.assertEqual(parse_calendar_date("2020-05-01T23:59:59-05:00"), date(2020, 5, 1))
+        self.assertEqual(parse_calendar_date("2020-05-01 08:15:30"), date(2020, 5, 1))
+        self.assertEqual(parse_calendar_date("2020-05-01T08:15:30.123Z"), date(2020, 5, 1))
         self.assertEqual(parse_calendar_date("2020-05-01"), date(2020, 5, 1))
         self.assertIsNone(parse_calendar_date("2020-02-30"))
         self.assertIsNone(parse_calendar_date("2020-13-01"))
+        self.assertIsNone(parse_calendar_date("2020-05-01GARBAGE"))
+        self.assertIsNone(parse_calendar_date("2020-05-01T99:00:00Z"))
+        self.assertIsNone(parse_calendar_date("2020-05-01T12:00:00Zextra"))
+        self.assertIsNone(parse_calendar_date("2020-05-01T12:00:00+25:00"))
         self.assertIsNone(parse_calendar_date("not-a-date"))
 
     def test_age_years_leap_day(self) -> None:

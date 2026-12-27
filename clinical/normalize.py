@@ -25,7 +25,10 @@ from typing import Dict, List, Optional, Tuple
 
 from clinical.ingest import RejectEntry, StagedData
 
-ISO_DATE10_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+ISO_FULL_DATE_OR_TS_RE = re.compile(
+    r"^(?P<date>\d{4}-\d{2}-\d{2})"
+    r"(?:[T ](?P<hh>\d{2}):(?P<mm>\d{2}):(?P<ss>\d{2})(?:\.\d+)?(?P<tz>Z|[+-](?P<oh>\d{2}):(?P<om>\d{2}))?)?$"
+)
 
 # Canonical unit rules: loinc -> (canonical_unit, {accepted_unit: (scale, offset)})
 CANONICAL_UNIT_RULES: Dict[str, Tuple[str, Dict[str, Tuple[float, float]]]] = {
@@ -145,14 +148,25 @@ _LEADING_NUM_RE = re.compile(r"^\d+(?:\.\d+)?\s+")
 
 
 def parse_calendar_date(raw: str) -> Optional[date]:
-    """Parse the first 10 characters as an ISO calendar date without timezone conversion."""
-    if not raw or len(raw) < 10:
+    """Validate a full ISO date or timestamp and return its calendar date (no TZ conversion)."""
+    if not raw:
         return None
-    part = raw[:10]
-    if not ISO_DATE10_RE.match(part):
+    m = ISO_FULL_DATE_OR_TS_RE.match(raw)
+    if m is None:
         return None
+    if m.group("hh") is not None:
+        hh = int(m.group("hh"))
+        mm = int(m.group("mm"))
+        ss = int(m.group("ss"))
+        if not (0 <= hh <= 23 and 0 <= mm <= 59 and 0 <= ss <= 59):
+            return None
+        if m.group("oh") is not None:
+            oh = int(m.group("oh"))
+            om = int(m.group("om"))
+            if not (0 <= oh <= 23 and 0 <= om <= 59):
+                return None
     try:
-        return date.fromisoformat(part)
+        return date.fromisoformat(m.group("date"))
     except ValueError:
         return None
 
