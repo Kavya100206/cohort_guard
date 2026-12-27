@@ -18,6 +18,13 @@ import duckdb
 
 VALID_OPS = {">", ">=", "<", "<=", "==", "="}
 MAX_QUERY_AGE = 90
+ALLOWED_TOP_LEVEL_KEYS = {"name", "filters"}
+ALLOWED_FILTER_KEYS: Dict[str, set[str]] = {
+    "diagnosis": {"type", "code"},
+    "drug": {"type", "ingredient"},
+    "min_age_at_first_drug": {"type", "drug", "years"},
+    "lab": {"type", "loinc", "op", "value", "after_first_drug"},
+}
 
 
 class QuerySpecError(ValueError):
@@ -28,6 +35,8 @@ def validate_spec(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Validate a JSON query specification without echoing data values."""
     if not isinstance(spec, dict):
         raise QuerySpecError("Query spec must be a JSON object.")
+    if not set(spec.keys()).issubset(ALLOWED_TOP_LEVEL_KEYS):
+        raise QuerySpecError("Query spec contains unknown top-level key.")
     filters = spec.get("filters")
     if not isinstance(filters, list) or len(filters) == 0:
         raise QuerySpecError("Query spec must include a non-empty 'filters' list.")
@@ -37,6 +46,10 @@ def validate_spec(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
         if not isinstance(flt, dict):
             raise QuerySpecError(f"Filter at index {idx} must be a JSON object.")
         ftype = flt.get("type")
+        if not isinstance(ftype, str) or ftype not in ALLOWED_FILTER_KEYS:
+            raise QuerySpecError(f"Filter {idx} has unsupported type.")
+        if not set(flt.keys()).issubset(ALLOWED_FILTER_KEYS[ftype]):
+            raise QuerySpecError(f"Filter {idx} ('{ftype}') contains unknown key.")
         if ftype == "diagnosis":
             code = flt.get("code")
             if not isinstance(code, str) or not code.strip():
@@ -64,7 +77,7 @@ def validate_spec(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
             after_drug = flt.get("after_first_drug")
             if not isinstance(loinc, str) or not loinc.strip():
                 raise QuerySpecError(f"Filter {idx} ('lab') requires non-empty string 'loinc'.")
-            if op not in VALID_OPS:
+            if not isinstance(op, str) or op not in VALID_OPS:
                 raise QuerySpecError(f"Filter {idx} ('lab') has invalid operator.")
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
                 raise QuerySpecError(f"Filter {idx} ('lab') requires finite numeric 'value'.")
@@ -79,8 +92,6 @@ def validate_spec(spec: Dict[str, Any]) -> List[Dict[str, Any]]:
                     raise QuerySpecError(f"Filter {idx} ('lab') 'after_first_drug' must be a non-empty string.")
                 entry["after_first_drug"] = after_drug.strip().lower()
             cleaned.append(entry)
-        else:
-            raise QuerySpecError(f"Filter {idx} has unsupported type.")
 
     return cleaned
 

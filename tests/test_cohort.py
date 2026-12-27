@@ -111,6 +111,35 @@ class TestCohort(unittest.TestCase):
         with self.assertRaises(QuerySpecError):
             validate_spec({"filters": [{"type": "min_age_at_first_drug", "drug": "metformin", "years": 91}]})
 
+    def test_reject_unknown_keys_and_non_string_op(self) -> None:
+        with self.assertRaises(QuerySpecError):
+            validate_spec(
+                {
+                    "filters": [{"type": "diagnosis", "code": "44054006"}],
+                    "extra_top": True,
+                }
+            )
+        for bad_filter in (
+            {"type": "diagnosis", "code": "44054006", "extra": 1},
+            {"type": "drug", "ingredient": "metformin", "dose": 500},
+            {"type": "min_age_at_first_drug", "drug": "metformin", "years": 18, "foo": "bar"},
+            {"type": "lab", "loinc": "4548-4", "op": ">", "value": 5.7, "unit": "%"},
+        ):
+            with self.assertRaises(QuerySpecError):
+                validate_spec({"filters": [bad_filter]})
+
+        for bad_op in ([">"], {">": 1}, 123, None, True):
+            with self.assertRaises(QuerySpecError):
+                validate_spec(
+                    {"filters": [{"type": "lab", "loinc": "4548-4", "op": bad_op, "value": 5.7}]}
+                )
+
+        # Valid optional top-level "name" remains accepted.
+        self.assertEqual(
+            len(validate_spec({"name": "ok", "filters": [{"type": "diagnosis", "code": "44054006"}]})),
+            1,
+        )
+
     def test_flagged_comparison_suppression(self) -> None:
         self.assertEqual(format_flagged_comparison(100, 100), {"with_flagged_rows": 100, "without_flagged_rows": 100})
         self.assertEqual(format_flagged_comparison(100, 97), {"with_flagged_rows": 100, "without_flagged_rows": "suppressed"})

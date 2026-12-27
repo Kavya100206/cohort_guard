@@ -27,6 +27,8 @@ Pass any folder containing `patients.csv`, `conditions.csv`, `medications.csv`, 
 python -m clinical run --data ./coherent-clinical-data-csv --out ./out
 ```
 
+Use a new `--out` folder for each dataset so each database keeps its own matching `audit_state.npz` history.
+
 Optional HMAC-derived per-patient date shifting (ages are precomputed before shifting):
 
 ```bash
