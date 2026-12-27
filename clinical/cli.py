@@ -8,10 +8,12 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Sequence
 
+import duckdb
+
 from clinical.api import query_counts
 from clinical.cohort import (
     QuerySpecError,
-    evaluate_spec_in_memory,
+    evaluate_spec_duckdb,
     format_flagged_comparison,
     load_spec_file,
 )
@@ -88,8 +90,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
     research_comparison: Dict[str, Any] = {}
     if DEFAULT_RESEARCH_SPEC.is_file():
         spec = load_spec_file(DEFAULT_RESEARCH_SPEC)
-        c_with = len(evaluate_spec_in_memory(norm, spec, exclude_flagged=False))
-        c_without = len(evaluate_spec_in_memory(norm, spec, exclude_flagged=True))
+        conn = duckdb.connect(str(out_dir / DB_FILENAME), read_only=True)
+        try:
+            c_with = len(evaluate_spec_duckdb(conn, spec, exclude_flagged=False))
+            c_without = len(evaluate_spec_duckdb(conn, spec, exclude_flagged=True))
+        finally:
+            conn.close()
         research_comparison = format_flagged_comparison(c_with, c_without)
 
     report = {

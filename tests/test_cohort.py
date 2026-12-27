@@ -7,14 +7,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import duckdb
+
 from clinical.cohort import (
     QuerySpecError,
-    evaluate_spec_in_memory,
+    evaluate_spec_duckdb,
     format_flagged_comparison,
     validate_spec,
 )
 from clinical.ingest import ingest_folder
 from clinical.normalize import normalize_staged
+from clinical.privacy import DB_FILENAME, pseudonymise_id, write_clean_duckdb
 
 
 def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -> None:
@@ -84,6 +87,9 @@ class TestCohort(unittest.TestCase):
                 ],
             )
             norm = normalize_staged(ingest_folder(root))
+            salt = b"cohort-test-salt"
+            db_path = root / DB_FILENAME
+            write_clean_duckdb(norm, db_path, salt)
             spec = {
                 "filters": [
                     {"type": "diagnosis", "code": "44054006"},
@@ -91,8 +97,15 @@ class TestCohort(unittest.TestCase):
                     {"type": "lab", "loinc": "4548-4", "op": ">", "value": 5.7, "after_first_drug": "metformin"},
                 ]
             }
-            hits = evaluate_spec_in_memory(norm, spec)
-            self.assertEqual(hits, {"p_match", "p_mmol", "p_combo", "p_late_dm"})
+            conn = duckdb.connect(str(db_path), read_only=True)
+            try:
+                hits = set(evaluate_spec_duckdb(conn, spec))
+                hits_no_flags = set(evaluate_spec_duckdb(conn, spec, exclude_flagged=True))
+            finally:
+                conn.close()
+            expected = {pseudonymise_id(pid, salt) for pid in ("p_match", "p_mmol", "p_combo", "p_late_dm")}
+            self.assertEqual(hits, expected)
+            self.assertEqual(hits_no_flags, expected)
 
     def test_reject_age_above_90(self) -> None:
         with self.assertRaises(QuerySpecError):

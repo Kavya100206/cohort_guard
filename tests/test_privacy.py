@@ -10,7 +10,7 @@ from pathlib import Path
 
 import duckdb
 
-from clinical.cohort import evaluate_spec_duckdb, evaluate_spec_in_memory
+from clinical.cohort import evaluate_spec_duckdb
 from clinical.ingest import ingest_folder, write_rejects_csv
 from clinical.normalize import normalize_staged
 from clinical.privacy import (
@@ -93,7 +93,7 @@ class TestPrivacy(unittest.TestCase):
                         {"type": "lab", "loinc": "4548-4", "op": ">", "value": 5.7, "after_first_drug": "metformin"},
                     ]
                 }
-                self.assertEqual(len(evaluate_spec_duckdb(conn, spec)), len(evaluate_spec_in_memory(norm, spec)))
+                self.assertEqual(len(evaluate_spec_duckdb(conn, spec)), 1)
             finally:
                 conn.close()
 

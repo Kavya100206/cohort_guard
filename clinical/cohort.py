@@ -1,4 +1,4 @@
-"""Composable cohort query evaluation over DuckDB or in-memory normalized data.
+"""Composable cohort query evaluation over clean DuckDB.
 
 Filter types supported (AND semantics):
 - {"type": "diagnosis", "code": "44054006"}
@@ -12,11 +12,9 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List
 
 import duckdb
-
-from clinical.normalize import NormalizedData
 
 VALID_OPS = {">", ">=", "<", "<=", "==", "="}
 MAX_QUERY_AGE = 90
@@ -97,96 +95,6 @@ def load_spec_file(path: Path) -> Dict[str, Any]:
     return data
 
 
-def _compare(val: float, op: str, target: float) -> bool:
-    if op == ">":
-        return val > target
-    if op == ">=":
-        return val >= target
-    if op == "<":
-        return val < target
-    if op == "<=":
-        return val <= target
-    if op == "==":
-        return val == target
-    raise QuerySpecError("Unsupported comparison operator.")
-
-
-def evaluate_spec_in_memory(
-    norm: NormalizedData,
-    spec: Dict[str, Any],
-    *,
-    exclude_flagged: bool = False,
-) -> Set[str]:
-    """Evaluate a validated spec over in-memory NormalizedData. Returns matching raw patient IDs."""
-    filters = validate_spec(spec)
-    matching: Set[str] = set(norm.patients.keys())
-
-    # Precompute first_drug_use respecting exclude_flagged when requested.
-    first_drug_use = norm.first_drug_use
-    if exclude_flagged:
-        fdu: Dict[tuple[str, str], tuple] = {}
-        for m in norm.medications:
-            if m.flag_stop_before_start or m.flag_after_death:
-                continue
-            for ing in m.ingredients:
-                key = (m.raw_patient_id, ing)
-                prev = fdu.get(key)
-                if prev is None or m.start_date < prev[0]:
-                    from clinical.normalize import compute_age_years
-                    b_dt = norm.patients[m.raw_patient_id].birth_date
-                    fdu[key] = (m.start_date, min(compute_age_years(b_dt, m.start_date), 90))
-        first_drug_use = fdu
-
-    for flt in filters:
-        if not matching:
-            break
-        ftype = flt["type"]
-        if ftype == "diagnosis":
-            code = flt["code"]
-            hits = {
-                c.raw_patient_id
-                for c in norm.conditions
-                if c.code == code
-                and (not exclude_flagged or (not c.flag_stop_before_start and not c.flag_after_death))
-            }
-            matching &= hits
-        elif ftype == "drug":
-            ing = flt["ingredient"]
-            hits = {pid for (pid, d_ing) in first_drug_use.keys() if d_ing == ing}
-            matching &= hits
-        elif ftype == "min_age_at_first_drug":
-            ing = flt["drug"]
-            years = flt["years"]
-            hits = {
-                pid
-                for (pid, d_ing), (_, age_yr) in first_drug_use.items()
-                if d_ing == ing and age_yr >= years
-            }
-            matching &= hits
-        elif ftype == "lab":
-            loinc = flt["loinc"]
-            op = flt["op"]
-            target = flt["value"]
-            after_drug = flt.get("after_first_drug")
-            hits = set()
-            for o in norm.observations:
-                if o.raw_patient_id not in matching:
-                    continue
-                if o.code != loinc or o.value_num is None:
-                    continue
-                if exclude_flagged and (o.flag_after_death or o.flag_implausible):
-                    continue
-                if after_drug is not None:
-                    fdu_entry = first_drug_use.get((o.raw_patient_id, after_drug))
-                    if fdu_entry is None or o.obs_date <= fdu_entry[0]:
-                        continue
-                if _compare(o.value_num, op, target):
-                    hits.add(o.raw_patient_id)
-            matching &= hits
-
-    return matching
-
-
 def evaluate_spec_duckdb(
     conn: duckdb.DuckDBPyConnection,
     spec: Dict[str, Any],
@@ -207,13 +115,34 @@ def evaluate_spec_duckdb(
             )
             params.append(flt["code"])
         elif ftype == "drug":
+            med_flag_sql = (
+                " AND EXISTS ("
+                "SELECT 1 FROM medications m "
+                "WHERE m.patient_id = f.patient_id "
+                "AND list_contains(string_split(COALESCE(m.ingredients, ''), '|'), f.ingredient) "
+                "AND NOT m.flag_stop_before_start AND NOT m.flag_after_death"
+                ")"
+                if exclude_flagged
+                else ""
+            )
             clauses.append(
-                "EXISTS (SELECT 1 FROM first_drug_use f WHERE f.patient_id = p.patient_id AND f.ingredient = ?)"
+                f"EXISTS (SELECT 1 FROM first_drug_use f WHERE f.patient_id = p.patient_id AND f.ingredient = ?{med_flag_sql})"
             )
             params.append(flt["ingredient"])
         elif ftype == "min_age_at_first_drug":
+            med_flag_sql = (
+                " AND EXISTS ("
+                "SELECT 1 FROM medications m "
+                "WHERE m.patient_id = f.patient_id "
+                "AND list_contains(string_split(COALESCE(m.ingredients, ''), '|'), f.ingredient) "
+                "AND NOT m.flag_stop_before_start AND NOT m.flag_after_death"
+                ")"
+                if exclude_flagged
+                else ""
+            )
             clauses.append(
-                "EXISTS (SELECT 1 FROM first_drug_use f WHERE f.patient_id = p.patient_id AND f.ingredient = ? AND f.age_at_first_use >= ?)"
+                "EXISTS (SELECT 1 FROM first_drug_use f WHERE f.patient_id = p.patient_id "
+                f"AND f.ingredient = ? AND f.age_at_first_use >= ?{med_flag_sql})"
             )
             params.extend([flt["drug"], flt["years"]])
         elif ftype == "lab":
@@ -223,12 +152,22 @@ def evaluate_spec_duckdb(
             flag_sql = " AND NOT o.flag_after_death AND NOT o.flag_implausible" if exclude_flagged else ""
             after_drug = flt.get("after_first_drug")
             if after_drug is not None:
+                med_flag_sql = (
+                    " AND EXISTS ("
+                    "SELECT 1 FROM medications m "
+                    "WHERE m.patient_id = f.patient_id "
+                    "AND list_contains(string_split(COALESCE(m.ingredients, ''), '|'), f.ingredient) "
+                    "AND NOT m.flag_stop_before_start AND NOT m.flag_after_death"
+                    ")"
+                    if exclude_flagged
+                    else ""
+                )
                 clauses.append(
                     "EXISTS ("
                     "SELECT 1 FROM observations o "
                     "JOIN first_drug_use f ON f.patient_id = o.patient_id AND f.ingredient = ? "
                     f"WHERE o.patient_id = p.patient_id AND o.code = ? AND o.value_num IS NOT NULL "
-                    f"AND o.value_num {op_sql} ? AND o.obs_date > f.first_start_date{flag_sql}"
+                    f"AND o.value_num {op_sql} ? AND o.obs_date > f.first_start_date{flag_sql}{med_flag_sql}"
                     ")"
                 )
                 params.extend([after_drug, flt["loinc"], flt["value"]])
