@@ -422,14 +422,25 @@ def _collect_raw_identifiers(header: List[str], row: Tuple[str, ...], idx: Dict[
         "FIRST",
         "LAST",
         "MAIDEN",
+        "BIRTHPLACE",
         "ADDRESS",
+        "CITY",
+        "COUNTY",
+        "ZIP",
+        "LAT",
+        "LON",
     )
     vals: List[str] = []
     for col in pii_cols:
         if col in idx:
             v = row[idx[col]].strip()
-            if len(v) >= 3:
+            if len(v) >= 2:
                 vals.append(v)
+    if "FIRST" in idx and "LAST" in idx:
+        first = row[idx["FIRST"]].strip()
+        last = row[idx["LAST"]].strip()
+        if first and last:
+            vals.append(f"{first} {last}")
     return vals
 
 

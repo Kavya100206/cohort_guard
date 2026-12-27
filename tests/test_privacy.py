@@ -104,6 +104,65 @@ class TestPrivacy(unittest.TestCase):
             (out_dir / "bad.txt").write_text(f"leaked {raw_uuid}", encoding="utf-8")
             self.assertIn("bad.txt", scan_outputs_for_leaks(out_dir, norm.raw_identifiers))
 
+    def test_leak_scan_all_pii_and_text_cols_without_clinical_false_positives(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td) / "data"
+            out_dir = Path(td) / "out"
+            data_dir.mkdir()
+            out_dir.mkdir()
+            _write_csv(
+                data_dir / "patients.csv",
+                ["Id", "BIRTHDATE", "DEATHDATE", "SSN", "DRIVERS", "PASSPORT", "FIRST", "LAST", "BIRTHPLACE", "ADDRESS", "CITY", "COUNTY", "ZIP", "STATE", "LAT", "LON"],
+                [
+                    ["p-uuid-1111", "1980-01-01", "", "123-45-6789", "S99999", "X88888", "White", "Wu", "Metropolis", "77 Secret Rd", "Gotham", "ExampleCounty", "02199", "MA", "42.36", "-71.05"],
+                ],
+            )
+            _write_csv(
+                data_dir / "conditions.csv",
+                ["START", "STOP", "PATIENT", "CODE", "DESCRIPTION"],
+                [["2015-01-01", "", "p-uuid-1111", "44054006", "Diabetes"]],
+            )
+            _write_csv(
+                data_dir / "medications.csv",
+                ["START", "STOP", "PATIENT", "CODE", "DESCRIPTION"],
+                [["2016-01-01T00:00:00Z", "", "p-uuid-1111", "860975", "Metformin hydrochloride 500 MG"]],
+            )
+            _write_csv(
+                data_dir / "observations.csv",
+                ["DATE", "PATIENT", "CODE", "DESCRIPTION", "VALUE", "UNITS"],
+                [
+                    ["2016-02-01T00:00:00Z", "p-uuid-1111", "6690-2", "White blood cell count", "Positive", ""],
+                ],
+            )
+
+            norm = normalize_staged(ingest_folder(data_dir))
+            db_path = out_dir / "clean.duckdb"
+            write_clean_duckdb(norm, db_path, b"salt-2")
+
+            # Normal clinical phrase "White blood cell count" must NOT trigger false positive for LAST/FIRST "White".
+            self.assertEqual(scan_outputs_for_leaks(out_dir, norm.raw_identifiers), {})
+
+            # Short 2-char name "Wu" planted in rejects.csv MUST be caught.
+            (out_dir / "rejects.csv").write_text("file,line_number,reason_code\nobs,2,Wu\n", encoding="utf-8")
+            self.assertIn("rejects.csv", scan_outputs_for_leaks(out_dir, norm.raw_identifiers))
+            (out_dir / "rejects.csv").unlink()
+
+            # Full name planted in observations.value_text MUST be caught.
+            conn = duckdb.connect(str(db_path))
+            try:
+                conn.execute("UPDATE observations SET value_text = 'note about White Wu'")
+            finally:
+                conn.close()
+            self.assertIn("clean.duckdb", scan_outputs_for_leaks(out_dir, norm.raw_identifiers))
+
+            # Raw ZIP planted in observations.value_text MUST be caught.
+            conn = duckdb.connect(str(db_path))
+            try:
+                conn.execute("UPDATE observations SET value_text = '02199'")
+            finally:
+                conn.close()
+            self.assertIn("clean.duckdb", scan_outputs_for_leaks(out_dir, norm.raw_identifiers))
+
 
 if __name__ == "__main__":
     unittest.main()

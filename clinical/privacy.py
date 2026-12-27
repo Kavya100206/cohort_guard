@@ -381,28 +381,49 @@ def _count_byte_hits(raw_data: bytes, needles: List[bytes]) -> int:
     return hits
 
 
+def _is_strict_identifier(token: str) -> bool:
+    """Heuristically classify high-specificity PII tokens (IDs, SSNs, addresses, full names, coords)."""
+    if len(token) < 4:
+        return False
+    if " " in token:
+        return True
+    if any(ch.isdigit() for ch in token):
+        return True
+    return False
+
+
 def scan_outputs_for_leaks(
     out_dir: Path,
     raw_identifiers: Set[str],
     *,
     strict_id_tokens: Optional[Set[str]] = None,
+    name_tokens: Optional[Set[str]] = None,
 ) -> Dict[str, int]:
     """Scan all files in out_dir for raw identifiers without ever returning offending values.
 
-    - Strict tokens (UUID, SSN, DRIVERS, PASSPORT, ADDRESS, full name) are scanned across
-      every byte of every file in out_dir.
-    - Individual name tokens are scanned across non-catalog outputs (JSON/CSV/TXT/MD and
-      the `patients` table) to avoid false positives on medical words like "White" in
-      "White blood cell" inside LOINC descriptions.
+    - Strict tokens (UUID, SSN, DRIVERS, PASSPORT, ADDRESS, ZIP, LAT/LON, full name) are
+      scanned across raw bytes of every file AND every VARCHAR text column in DuckDB.
+    - Single-word name tokens (including 2-3 char names) are scanned:
+      * as word-bounded tokens in `patients`, JSON, CSV, TXT, and MD files;
+      * as exact cell matches in all other DuckDB text columns (`observations.value_text`,
+        `conditions.description`, `medications.description`, `observations.description`)
+        so normal clinical phrases like "White blood cell" are not flagged as a name.
     Returns {relative_filename: hit_count}. Empty dict means zero leaks detected.
     """
     leaks: Dict[str, int] = {}
-    id_set = strict_id_tokens if strict_id_tokens is not None else raw_identifiers
+    if strict_id_tokens is not None:
+        id_set = {s for s in strict_id_tokens if len(s) >= 2}
+    else:
+        id_set = {s for s in raw_identifiers if _is_strict_identifier(s)}
+    if name_tokens is not None:
+        single_names = {s for s in name_tokens if len(s) >= 2}
+    else:
+        single_names = {s for s in raw_identifiers if len(s) >= 2 and s not in id_set}
+
     id_bytes = sorted({s.encode("utf-8") for s in id_set if len(s) >= 4})
-    name_tokens = sorted({s for s in raw_identifiers if len(s) >= 4 and s not in id_set})
     name_pat = (
-        re.compile(r"\b(?:" + "|".join(re.escape(s) for s in name_tokens) + r")\b")
-        if name_tokens
+        re.compile(r"\b(?:" + "|".join(re.escape(s) for s in sorted(single_names)) + r")\b")
+        if single_names
         else None
     )
 
@@ -422,19 +443,27 @@ def scan_outputs_for_leaks(
         elif path.suffix == ".duckdb":
             conn = duckdb.connect(str(path), read_only=True)
             try:
-                tables = {r[0] for r in conn.execute("SHOW TABLES").fetchall()}
-                if "patients" in tables and name_pat is not None:
-                    cols = conn.execute("DESCRIBE patients").fetchall()
+                tables = [r[0] for r in conn.execute("SHOW TABLES").fetchall()]
+                for tbl in tables:
+                    cols = conn.execute(f"DESCRIBE {tbl}").fetchall()
                     varchar_cols = [c[0] for c in cols if "VARCHAR" in c[1].upper()]
-                    str_values: Set[str] = set()
                     for col in varchar_cols:
-                        vals = conn.execute(
-                            f"SELECT DISTINCT {col} FROM patients WHERE {col} IS NOT NULL"
-                        ).fetchall()
-                        for (v,) in vals:
-                            str_values.add(str(v))
-                    joined = "\n".join(str_values)
-                    hits += len({m.group(0) for m in name_pat.finditer(joined)})
+                        vals = {
+                            str(v[0])
+                            for v in conn.execute(
+                                f"SELECT DISTINCT {col} FROM {tbl} WHERE {col} IS NOT NULL"
+                            ).fetchall()
+                        }
+                        if id_set:
+                            hits += len(vals & id_set)
+                        if single_names:
+                            if tbl == "patients" and name_pat is not None:
+                                joined = "\n".join(vals)
+                                hits += len({m.group(0) for m in name_pat.finditer(joined)})
+                            else:
+                                # Exact cell match avoids flagging normal clinical words like
+                                # "White" inside "White blood cell" while catching raw names.
+                                hits += len(vals & single_names)
             finally:
                 conn.close()
 
