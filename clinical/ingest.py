@@ -28,26 +28,6 @@ FILE_ORDER: Tuple[str, ...] = (
     "observations.csv",
 )
 
-# Columns containing direct identifiers or fine geography (tracked for privacy & leak scan).
-PII_COLUMNS_PATIENTS: Tuple[str, ...] = (
-    "Id",
-    "SSN",
-    "DRIVERS",
-    "PASSPORT",
-    "PREFIX",
-    "FIRST",
-    "LAST",
-    "SUFFIX",
-    "MAIDEN",
-    "BIRTHPLACE",
-    "ADDRESS",
-    "CITY",
-    "COUNTY",
-    "ZIP",
-    "LAT",
-    "LON",
-)
-
 
 class SchemaError(ValueError):
     """Raised when a required CSV file or required column is missing."""

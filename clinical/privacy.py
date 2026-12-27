@@ -61,12 +61,6 @@ def pseudonymise_id(raw_id: str, salt: bytes, prefix: str = "pt_") -> str:
     return f"{prefix}{digest[:24]}"
 
 
-def make_display_token(raw_id: str, salt: bytes) -> str:
-    """Generate a stable synthetic display token unrelated to raw names/IDs."""
-    digest = hmac.new(salt, f"tok:{raw_id}".encode("utf-8"), hashlib.sha256).hexdigest()
-    return f"SYN-{digest[:10].upper()}"
-
-
 def derive_date_shift_days(raw_id: str, salt: bytes) -> int:
     """Derive a deterministic non-zero per-patient shift offset in days using HMAC."""
     digest = hmac.new(salt, f"shift:{raw_id}".encode("utf-8"), hashlib.sha256).digest()
@@ -193,7 +187,6 @@ def write_clean_duckdb(
             """
             CREATE TABLE patients (
                 patient_id VARCHAR PRIMARY KEY,
-                display_token VARCHAR NOT NULL,
                 state VARCHAR,
                 gender VARCHAR,
                 race VARCHAR,
@@ -270,7 +263,6 @@ def write_clean_duckdb(
         p_rows = [
             (
                 pid_map[raw_pid],
-                make_display_token(raw_pid, salt),
                 pat.state,
                 pat.gender,
                 pat.race,

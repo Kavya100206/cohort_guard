@@ -82,7 +82,7 @@ class TestPrivacy(unittest.TestCase):
             conn = duckdb.connect(str(db_path), read_only=True)
             try:
                 cols = {r[0].lower() for r in conn.execute("DESCRIBE patients").fetchall()}
-                for forbidden in ("birth_date", "birthdate", "death_date", "deathdate", "ssn", "first", "last", "address", "city", "county", "zip", "lat", "lon"):
+                for forbidden in ("birth_date", "birthdate", "death_date", "deathdate", "ssn", "first", "last", "address", "city", "county", "zip", "lat", "lon", "display_token"):
                     self.assertNotIn(forbidden, cols)
                 age = conn.execute("SELECT age_at_first_use FROM first_drug_use").fetchone()[0]
                 self.assertEqual(age, 90)  # 96 capped to 90+
