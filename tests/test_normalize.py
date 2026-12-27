@@ -84,6 +84,19 @@ class TestNormalizeHelpers(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(ings, ("sodium chloride",))
 
+    def test_unrecognised_drug_flagged_but_metformin_still_counts(self) -> None:
+        ings, ok = normalize_drug_description("MysteryPill 123")
+        self.assertFalse(ok)
+        self.assertNotIn("metformin", ings)
+
+        ings, ok = normalize_drug_description("UnknownCombo 50 MG / metformin hydrochloride 500 MG Oral Tablet")
+        self.assertFalse(ok)
+        self.assertIn("metformin", ings)
+
+        ings, ok = normalize_drug_description("SuperMetforminSpecial 500 MG")
+        self.assertFalse(ok)
+        self.assertIn("metformin", ings)
+
     def test_unit_normalization_and_reject(self) -> None:
         u, v, txt, err = normalize_unit_and_value("4548-4", "mmol/mol", "39")
         self.assertIsNone(err)

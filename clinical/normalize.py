@@ -112,6 +112,44 @@ BRAND_TO_INGREDIENTS: Dict[str, Tuple[str, ...]] = {
     "pulmozyme": ("dornase alfa",),
 }
 
+KNOWN_INGREDIENTS: frozenset[str] = frozenset(
+    {
+        ing
+        for ings in BRAND_TO_INGREDIENTS.values()
+        for ing in ings
+    }
+    | {
+        "abemaciclib", "acetaminophen", "albuterol", "alendronic acid", "alfentanil",
+        "allopurinol", "alteplase", "amiodarone", "amlodipine", "amoxicillin",
+        "ampicillin", "aspirin", "astemizole", "atomoxetine", "atorvastatin",
+        "atropine", "canagliflozin", "captopril", "carbamazepine", "carbonate",
+        "carvedilol", "cefaclor", "cefuroxime", "cetirizine", "chlorpheniramine",
+        "cholecalciferol", "ciprofloxacin", "cisplatin", "clavulanate", "clonazepam",
+        "clopidogrel", "colchicine", "cyclophosphamide", "cyclosporine", "desflurane",
+        "dextromethorphan", "diazepam", "dienogest", "digoxin", "diphenhydramine",
+        "docetaxel", "donepezil", "dornase alfa", "doxorubicin", "doxycycline",
+        "doxylamine", "drospirenone", "duloxetine", "epinephrine", "epirubicin",
+        "epoetin alfa", "estradiol valerate", "ethinyl estradiol", "etonogestrel",
+        "etoposide", "exemestane", "fentanyl", "ferrous", "ferrous fumarate",
+        "fexofenadine", "fluoxetine", "fluticasone propionate", "fulvestrant",
+        "furosemide", "galantamine", "heparin", "hyaluronidase", "hydrochlorothiazide",
+        "hydrocodone", "hydrocortisone", "ibuprofen", "insulin", "insulin lispro",
+        "isoflurane", "letrozole", "leucovorin", "leuprolide", "levonorgestrel",
+        "levothyroxine", "liraglutide", "lisinopril", "loratadine", "losartan",
+        "medroxyprogesterone", "memantine", "meperidine", "mestranol", "metformin",
+        "methotrexate", "methylphenidate", "midazolam", "milnacipran", "morphine",
+        "naproxen", "neratinib", "nicotine", "nitrofurantoin", "nitroglycerin",
+        "norelgestromin", "norethindrone", "norethynodrel", "norgestimate",
+        "ondansetron", "oxaliplatin", "oxycodone", "paclitaxel", "palbociclib",
+        "pancreatin", "penicillin g", "penicillin v", "phenazopyridine",
+        "piperacillin", "prednisone", "pregabalin", "propofol", "remifentanil",
+        "ribociclib", "rocuronium", "sacubitril", "salmeterol", "sertraline",
+        "simvastatin", "sodium chloride", "sufentanil", "tacrine", "tamoxifen",
+        "tazobactam", "terfenadine", "trastuzumab", "valsartan", "verapamil",
+        "vitamin b 12", "vitamin k", "warfarin", "zoledronic acid",
+    }
+)
+
 _BRACKET_RE = re.compile(r"\s*\[([^\]]+)\]\s*")
 _PAREN_RE = re.compile(r"\(([^)]+)\)")
 _COMBO_SPLIT_RE = re.compile(r"\s*/\s*(?=[A-Za-z])")
@@ -239,9 +277,15 @@ def normalize_drug_description(description: str) -> Tuple[Tuple[str, ...], bool]
             ingredients.append(tok)
 
     if not ingredients:
+        if "metformin" in low:
+            return ("metformin",), False
         return (), False
 
-    return tuple(sorted(set(ingredients))), True
+    result = tuple(sorted(set(ingredients)))
+    is_mapped = all(tok in KNOWN_INGREDIENTS for tok in result)
+    if "metformin" in low and "metformin" not in result:
+        result = tuple(sorted(set(result) | {"metformin"}))
+    return result, is_mapped
 
 
 def normalize_unit_and_value(
