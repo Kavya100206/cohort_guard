@@ -34,9 +34,9 @@ python -m clinical run --data ./coherent-clinical-data-csv --out ./out_shifted -
 ```
 
 Outputs written to `--out`:
-- `clean.duckdb` — pseudonymised clinical store (no names, addresses, SSNs, fine geography, `BIRTHDATE`, or `DEATHDATE`).
+- `clean.duckdb` — pseudonymised clinical store (no names, addresses, SSNs, fine geography, `BIRTHDATE`, or `DEATHDATE`; pseudonymised event dates and coarse demographics remain inside the DB file for querying).
 - `rejects.csv` — `file,line_number,reason_code` only (zero raw PII).
-- `run_report.json` — per-file row accounting (`rows_read = kept + rejected + deduplicated`), flag counts, unmapped drug descriptions, multi-unit LOINC codes, and suppressed research-count comparison.
+- `run_report.json` — per-file row accounting (`rows_read = kept + rejected + deduplicated`), flag counts, unmapped drug descriptions, multi-unit LOINC codes, and suppressed research-count comparison (evaluated via the same DuckDB query evaluator as `query`).
 
 ## Query API
 
@@ -44,7 +44,7 @@ Outputs written to `--out`:
 python -m clinical query --db ./out --spec specs/research_question.json
 ```
 
-Returns a count only. Refuses counts `< 10` (including `0`) and complement disclosures (`1 <= total - count <= 9`) without echoing suppressed counts or patient data. With `--audit on` (the default), queries are also checked against the persistent linear-algebra disclosure auditor (`audit_state.npz`).
+Returns a count only. Refuses counts `< 10` (including `0`) and complement disclosures (`1 <= total - count <= 9`) without echoing suppressed counts or patient data. The persistent, file-locked linear-algebra disclosure auditor (`audit_state.npz`) is always enabled on `query`; there is no `--audit off` option on `query` (`--audit off` exists only on `attack` to demonstrate the vulnerability).
 
 ## Differencing attack & auditor
 
@@ -58,6 +58,7 @@ The attacker uses only `clinical.api.query_counts` (no direct database reads, no
 ## Demo & tests
 
 ```bash
+pytest -v
 python -m unittest discover -s tests -v
 bash tools/demo.sh
 ```
