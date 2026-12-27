@@ -20,7 +20,6 @@ Known limits (documented honestly in docs/ONE_PAGER.md):
 
 from __future__ import annotations
 
-import fcntl
 import os
 import tempfile
 from contextlib import contextmanager
@@ -29,6 +28,11 @@ from typing import Iterator, List, Optional, Tuple
 
 import numpy as np
 
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
 AUDIT_STATE_FILENAME = "audit_state.npz"
 AUDIT_LOCK_FILENAME = ".audit_state.lock"
 TOL = 1e-9
@@ -36,15 +40,29 @@ TOL = 1e-9
 
 @contextmanager
 def _audit_file_lock(db_dir: Path) -> Iterator[None]:
-    """Acquire an exclusive advisory lock around audit state load/check/save."""
+    """Acquire an exclusive advisory lock around audit state load/check/save (POSIX & Windows)."""
     db_dir.mkdir(parents=True, exist_ok=True)
     lock_path = db_dir / AUDIT_LOCK_FILENAME
     with lock_path.open("a+b") as lock_fh:
-        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+        fd = lock_fh.fileno()
+        if os.name == "nt":
+            lock_fh.seek(0, os.SEEK_END)
+            if lock_fh.tell() == 0:
+                lock_fh.write(b"\x00")
+                lock_fh.flush()
+            lock_fh.seek(0)
+            msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                lock_fh.seek(0)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 class AuditStateError(RuntimeError):

@@ -359,10 +359,24 @@ def write_clean_duckdb(
     }
 
 
-def _count_byte_hits(raw_data: bytes, needles: List[bytes]) -> int:
-    """Fast exact substring check over raw bytes using a single compiled alternation regex."""
+_UUID_BYTES_RE = re.compile(rb"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+_SSN_BYTES_RE = re.compile(rb"\b\d{3}-\d{2}-\d{4}\b")
+
+
+def _count_byte_hits(raw_data: bytes, needles: List[bytes], *, large_binary: bool = False) -> int:
+    """Fast exact substring check over raw bytes.
+
+    For large binary files (e.g., DuckDB), extracts UUID/SSN patterns in C regex
+    and intersects with the target set (O(file_size)) instead of running dozens
+    of huge alternation passes; DuckDB VARCHAR columns are scanned separately via
+    exact Python set intersections.
+    """
     if not needles or not raw_data:
         return 0
+    if large_binary and len(needles) > 500:
+        needle_set = set(needles)
+        found = set(_UUID_BYTES_RE.findall(raw_data)) | set(_SSN_BYTES_RE.findall(raw_data))
+        return len(found & needle_set)
     hits = 0
     batch_size = 500
     for i in range(0, len(needles), batch_size):
@@ -427,7 +441,7 @@ def scan_outputs_for_leaks(
         rel = str(path.relative_to(out_dir))
         hits = 0
         raw_data = path.read_bytes()
-        hits += _count_byte_hits(raw_data, id_bytes)
+        hits += _count_byte_hits(raw_data, id_bytes, large_binary=(path.suffix == ".duckdb"))
 
         if path.suffix in {".json", ".csv", ".txt", ".md"} and name_pat is not None:
             text = raw_data.decode("utf-8", errors="ignore")
