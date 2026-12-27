@@ -17,7 +17,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Runtime dependencies (`requirements.txt`) are pinned to `duckdb` and `numpy`. The test suite runs with Python's built-in `unittest` (and is `pytest`-compatible). Optional verifier `tools/verify.py` uses `pandas` (`pip install pandas`).
+Runtime and verification dependencies are pinned in `requirements.txt` (`duckdb`, `numpy`, `pandas`, `pytest`). Run tests with `pytest -v` or `python -m unittest discover -s tests -v`.
 
 ## Run in one command
 
