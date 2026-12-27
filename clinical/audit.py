@@ -20,15 +20,31 @@ Known limits (documented honestly in docs/ONE_PAGER.md):
 
 from __future__ import annotations
 
+import fcntl
 import os
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Iterator, List, Optional, Tuple
 
 import numpy as np
 
 AUDIT_STATE_FILENAME = "audit_state.npz"
+AUDIT_LOCK_FILENAME = ".audit_state.lock"
 TOL = 1e-9
+
+
+@contextmanager
+def _audit_file_lock(db_dir: Path) -> Iterator[None]:
+    """Acquire an exclusive advisory lock around audit state load/check/save."""
+    db_dir.mkdir(parents=True, exist_ok=True)
+    lock_path = db_dir / AUDIT_LOCK_FILENAME
+    with lock_path.open("a+b") as lock_fh:
+        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
 
 
 class AuditStateError(RuntimeError):
@@ -131,22 +147,23 @@ def check_and_record_query(
     matched_ids: List[str],
 ) -> Tuple[bool, Optional[str]]:
     """Public auditor hook called by `clinical.api.query_counts`."""
-    try:
-        Q = load_audit_state(db_dir, dataset_hash, len(all_patient_ids))
-    except AuditStateError as exc:
-        return False, f"Auditor refused query: {exc}"
+    with _audit_file_lock(db_dir):
+        try:
+            Q = load_audit_state(db_dir, dataset_hash, len(all_patient_ids))
+        except AuditStateError as exc:
+            return False, f"Auditor refused query: {exc}"
 
-    v = build_indicator_vector(all_patient_ids, matched_ids)
-    allowed, next_Q = check_vector_against_basis(Q, v)
-    if not allowed:
-        return (
-            False,
-            "Disclosure auditor refused query: combining it with prior answers would uniquely solve a patient.",
-        )
+        v = build_indicator_vector(all_patient_ids, matched_ids)
+        allowed, next_Q = check_vector_against_basis(Q, v)
+        if not allowed:
+            return (
+                False,
+                "Disclosure auditor refused query: combining it with prior answers would uniquely solve a patient.",
+            )
 
-    if next_Q is not Q:
-        save_audit_state(db_dir, dataset_hash, next_Q)
-    elif not (db_dir / AUDIT_STATE_FILENAME).is_file():
-        save_audit_state(db_dir, dataset_hash, Q)
+        if next_Q is not Q:
+            save_audit_state(db_dir, dataset_hash, next_Q)
+        elif not (db_dir / AUDIT_STATE_FILENAME).is_file():
+            save_audit_state(db_dir, dataset_hash, Q)
 
-    return True, None
+        return True, None

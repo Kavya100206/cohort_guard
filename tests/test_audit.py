@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import multiprocessing
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,6 +24,12 @@ from clinical.audit import (
 from clinical.ingest import ingest_folder
 from clinical.normalize import normalize_staged
 from clinical.privacy import DB_FILENAME, write_clean_duckdb
+
+
+def _concurrent_audit_worker(args: tuple[str, str, list[str], list[str]]) -> bool:
+    db_dir_s, ds_hash, all_ids, matched = args
+    allowed, _ = check_and_record_query(Path(db_dir_s), ds_hash, all_ids, matched)
+    return allowed
 
 
 class TestAuditorMath(unittest.TestCase):
@@ -150,6 +157,25 @@ class TestAuditorMath(unittest.TestCase):
             finally:
                 conn.close()
             Q = load_audit_state(out_dir, ds_hash, 40)
+            row_norms = np.einsum("ij,ij->i", Q, Q)
+            self.assertTrue(bool(np.all(row_norms < 1.0 - 1e-9)))
+
+    def test_concurrent_pair_attack_serialized_by_lock(self) -> None:
+        all_ids = [f"pt_{i:02d}" for i in range(40)]
+        q1 = all_ids[:20]
+        q2 = all_ids[:19]  # differs by 1 patient from q1
+        with tempfile.TemporaryDirectory() as td:
+            ctx = multiprocessing.get_context("spawn")
+            with ctx.Pool(2) as pool:
+                outcomes = pool.map(
+                    _concurrent_audit_worker,
+                    [
+                        (td, "lock-hash", all_ids, q1),
+                        (td, "lock-hash", all_ids, q2),
+                    ],
+                )
+            self.assertEqual(sum(1 for ok in outcomes if ok), 1)
+            Q = load_audit_state(Path(td), "lock-hash", 40)
             row_norms = np.einsum("ij,ij->i", Q, Q)
             self.assertTrue(bool(np.all(row_norms < 1.0 - 1e-9)))
 
