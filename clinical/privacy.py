@@ -1,0 +1,394 @@
+"""Pseudonymisation, clean DuckDB writer, and identifier leak scanner.
+
+Privacy guarantees:
+- Patient IDs (and any internal tokens) are pseudonymised with HMAC-SHA256 using
+  a secret salt from CLINICAL_SALT env var or a gitignored local salt file.
+- The salt is never printed, logged, or committed.
+- Names, addresses, fine geography (CITY/COUNTY/ZIP/LAT/LON), SSN/DRIVERS/PASSPORT,
+  BIRTHDATE, and DEATHDATE are never stored in clean.duckdb.
+- Ages at first drug use are precomputed and capped at 90 (90+ grouping).
+- Deterministic dataset_hash is computed over pseudonymised content, not file mtimes.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import hmac
+import os
+import re
+import secrets
+import tempfile
+from datetime import timedelta
+from pathlib import Path
+from typing import Dict, List, Optional, Set, Tuple
+
+import duckdb
+
+from clinical.normalize import NormalizedData
+
+DEFAULT_SALT_FILE = ".clinical.salt"
+DB_FILENAME = "clean.duckdb"
+MIN_SHIFT_DAYS = 30
+MAX_SHIFT_DAYS = 365
+
+
+def load_or_create_salt(salt_path: Optional[Path] = None) -> bytes:
+    """Load HMAC secret salt from CLINICAL_SALT env var or gitignored file, creating one if absent."""
+    env_salt = os.environ.get("CLINICAL_SALT")
+    if env_salt:
+        return env_salt.encode("utf-8")
+
+    path = salt_path if salt_path is not None else Path(DEFAULT_SALT_FILE)
+    if path.is_file():
+        data = path.read_text(encoding="utf-8").strip()
+        if data:
+            return data.encode("utf-8")
+
+    new_salt = secrets.token_hex(32)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(new_salt + "\n", encoding="utf-8")
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return new_salt.encode("utf-8")
+
+
+def pseudonymise_id(raw_id: str, salt: bytes, prefix: str = "pt_") -> str:
+    """Deterministically pseudonymise an identifier using HMAC-SHA256."""
+    digest = hmac.new(salt, raw_id.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{prefix}{digest[:24]}"
+
+
+def make_display_token(raw_id: str, salt: bytes) -> str:
+    """Generate a stable synthetic display token unrelated to raw names/IDs."""
+    digest = hmac.new(salt, f"tok:{raw_id}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"SYN-{digest[:10].upper()}"
+
+
+def derive_date_shift_days(raw_id: str, salt: bytes) -> int:
+    """Derive a deterministic non-zero per-patient shift offset in days using HMAC."""
+    digest = hmac.new(salt, f"shift:{raw_id}".encode("utf-8"), hashlib.sha256).digest()
+    raw_val = int.from_bytes(digest[:4], "big")
+    span = MAX_SHIFT_DAYS - MIN_SHIFT_DAYS + 1
+    mag = MIN_SHIFT_DAYS + (raw_val % span)
+    sign = -1 if (digest[4] & 1) else 1
+    return sign * mag
+
+
+def compute_dataset_hash(
+    patient_ids: List[str],
+    cond_count: int,
+    med_count: int,
+    obs_count: int,
+    date_shifted: bool,
+) -> str:
+    """Compute a deterministic SHA-256 hash tying auditor history to dataset contents."""
+    h = hashlib.sha256()
+    h.update(f"n={len(patient_ids)};c={cond_count};m={med_count};o={obs_count};s={int(date_shifted)}\n".encode("utf-8"))
+    for pid in sorted(patient_ids):
+        h.update(pid.encode("utf-8"))
+        h.update(b"\n")
+    return h.hexdigest()
+
+
+_NULL_SENTINEL = "__CG_NULL__"
+
+
+def _bulk_insert_table(
+    conn: duckdb.DuckDBPyConnection,
+    table_name: str,
+    rows: List[Tuple[object, ...]],
+) -> None:
+    """Fast bulk-load of already-pseudonymised rows into DuckDB via an ephemeral temp CSV."""
+    if not rows:
+        return
+    with tempfile.TemporaryDirectory() as td:
+        tmp_csv = Path(td) / f"{table_name}.csv"
+        with tmp_csv.open("w", encoding="utf-8", newline="") as fh:
+            writer = csv.writer(fh)
+            for row in rows:
+                writer.writerow(
+                    [_NULL_SENTINEL if v is None else v for v in row]
+                )
+        conn.execute(
+            f"COPY {table_name} FROM ? (FORMAT CSV, HEADER false, NULL ?)",
+            [str(tmp_csv), _NULL_SENTINEL],
+        )
+
+
+def write_clean_duckdb(
+    norm: NormalizedData,
+    db_path: Path,
+    salt: bytes,
+    *,
+    date_shift: bool = False,
+) -> Dict[str, object]:
+    """Write pseudonymised clean tables to DuckDB without storing raw PII or birth/death dates."""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    if db_path.exists():
+        db_path.unlink()
+
+    pid_map: Dict[str, str] = {}
+    shift_map: Dict[str, timedelta] = {}
+    for raw_pid in sorted(norm.patients.keys()):
+        pid_map[raw_pid] = pseudonymise_id(raw_pid, salt)
+        shift_days = derive_date_shift_days(raw_pid, salt) if date_shift else 0
+        shift_map[raw_pid] = timedelta(days=shift_days)
+
+    conn = duckdb.connect(str(db_path))
+    try:
+        conn.execute(
+            """
+            CREATE TABLE patients (
+                patient_id VARCHAR PRIMARY KEY,
+                display_token VARCHAR NOT NULL,
+                state VARCHAR,
+                gender VARCHAR,
+                race VARCHAR,
+                ethnicity VARCHAR,
+                marital VARCHAR,
+                is_deceased BOOLEAN NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE conditions (
+                patient_id VARCHAR NOT NULL,
+                start_date DATE NOT NULL,
+                stop_date DATE,
+                code VARCHAR NOT NULL,
+                description VARCHAR,
+                flag_stop_before_start BOOLEAN NOT NULL,
+                flag_after_death BOOLEAN NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE medications (
+                patient_id VARCHAR NOT NULL,
+                start_date DATE NOT NULL,
+                stop_date DATE,
+                code VARCHAR NOT NULL,
+                description VARCHAR,
+                ingredients VARCHAR,
+                flag_stop_before_start BOOLEAN NOT NULL,
+                flag_after_death BOOLEAN NOT NULL,
+                flag_unmapped_drug BOOLEAN NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE first_drug_use (
+                patient_id VARCHAR NOT NULL,
+                ingredient VARCHAR NOT NULL,
+                first_start_date DATE NOT NULL,
+                age_at_first_use INTEGER NOT NULL,
+                PRIMARY KEY (patient_id, ingredient)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE observations (
+                patient_id VARCHAR NOT NULL,
+                obs_date DATE NOT NULL,
+                code VARCHAR NOT NULL,
+                description VARCHAR,
+                value_num DOUBLE,
+                value_text VARCHAR,
+                unit VARCHAR,
+                flag_after_death BOOLEAN NOT NULL,
+                flag_implausible BOOLEAN NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE metadata (
+                key VARCHAR PRIMARY KEY,
+                value VARCHAR NOT NULL
+            )
+            """
+        )
+
+        # Bulk-insert already-pseudonymised tables (NO birth_date, NO death_date, NO raw PII).
+        p_rows = [
+            (
+                pid_map[raw_pid],
+                make_display_token(raw_pid, salt),
+                pat.state,
+                pat.gender,
+                pat.race,
+                pat.ethnicity,
+                pat.marital,
+                pat.death_date is not None,
+            )
+            for raw_pid, pat in sorted(norm.patients.items())
+        ]
+        _bulk_insert_table(conn, "patients", p_rows)
+
+        c_rows = [
+            (
+                pid_map[c.raw_patient_id],
+                c.start_date + shift_map[c.raw_patient_id],
+                (c.stop_date + shift_map[c.raw_patient_id]) if c.stop_date is not None else None,
+                c.code,
+                c.description,
+                c.flag_stop_before_start,
+                c.flag_after_death,
+            )
+            for c in norm.conditions
+        ]
+        _bulk_insert_table(conn, "conditions", c_rows)
+
+        m_rows = [
+            (
+                pid_map[m.raw_patient_id],
+                m.start_date + shift_map[m.raw_patient_id],
+                (m.stop_date + shift_map[m.raw_patient_id]) if m.stop_date is not None else None,
+                m.code,
+                m.description,
+                "|".join(m.ingredients),
+                m.flag_stop_before_start,
+                m.flag_after_death,
+                m.flag_unmapped_drug,
+            )
+            for m in norm.medications
+        ]
+        _bulk_insert_table(conn, "medications", m_rows)
+
+        fdu_rows = [
+            (
+                pid_map[raw_pid],
+                ing,
+                first_dt + shift_map[raw_pid],
+                capped_age,
+            )
+            for (raw_pid, ing), (first_dt, capped_age) in sorted(norm.first_drug_use.items())
+        ]
+        _bulk_insert_table(conn, "first_drug_use", fdu_rows)
+
+        o_rows = [
+            (
+                pid_map[o.raw_patient_id],
+                o.obs_date + shift_map[o.raw_patient_id],
+                o.code,
+                o.description,
+                o.value_num,
+                o.value_text,
+                o.unit,
+                o.flag_after_death,
+                o.flag_implausible,
+            )
+            for o in norm.observations
+        ]
+        _bulk_insert_table(conn, "observations", o_rows)
+
+        pseudo_ids = list(pid_map.values())
+        ds_hash = compute_dataset_hash(
+            pseudo_ids, len(c_rows), len(m_rows), len(o_rows), date_shift
+        )
+        _bulk_insert_table(
+            conn,
+            "metadata",
+            [
+                ("dataset_hash", ds_hash),
+                ("patient_count", str(len(p_rows))),
+                ("date_shifted", "true" if date_shift else "false"),
+            ],
+        )
+
+        # Create indexes/speedups? DuckDB columnar scans are already sub-10ms on 1.5M rows.
+    finally:
+        conn.close()
+
+    return {
+        "dataset_hash": ds_hash,
+        "patient_count": len(p_rows),
+        "condition_rows": len(c_rows),
+        "medication_rows": len(m_rows),
+        "observation_rows": len(o_rows),
+        "date_shifted": date_shift,
+    }
+
+
+def _count_byte_hits(raw_data: bytes, needles: List[bytes]) -> int:
+    """Fast exact substring check over raw bytes using a single compiled alternation regex."""
+    if not needles or not raw_data:
+        return 0
+    hits = 0
+    batch_size = 500
+    for i in range(0, len(needles), batch_size):
+        chunk = needles[i : i + batch_size]
+        pat = re.compile(b"|".join(re.escape(t) for t in chunk))
+        found = {m.group(0) for m in pat.finditer(raw_data)}
+        hits += len(found)
+    return hits
+
+
+def scan_outputs_for_leaks(
+    out_dir: Path,
+    raw_identifiers: Set[str],
+    *,
+    strict_id_tokens: Optional[Set[str]] = None,
+) -> Dict[str, int]:
+    """Scan all files in out_dir for raw identifiers without ever returning offending values.
+
+    - Strict tokens (UUID, SSN, DRIVERS, PASSPORT, ADDRESS, full name) are scanned across
+      every byte of every file in out_dir.
+    - Individual name tokens are scanned across non-catalog outputs (JSON/CSV/TXT/MD and
+      the `patients` table) to avoid false positives on medical words like "White" in
+      "White blood cell" inside LOINC descriptions.
+    Returns {relative_filename: hit_count}. Empty dict means zero leaks detected.
+    """
+    leaks: Dict[str, int] = {}
+    id_set = strict_id_tokens if strict_id_tokens is not None else raw_identifiers
+    id_bytes = sorted({s.encode("utf-8") for s in id_set if len(s) >= 4})
+    name_tokens = sorted({s for s in raw_identifiers if len(s) >= 4 and s not in id_set})
+    name_pat = (
+        re.compile(r"\b(?:" + "|".join(re.escape(s) for s in name_tokens) + r")\b")
+        if name_tokens
+        else None
+    )
+
+    for path in sorted(out_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        if path.name.endswith(".salt"):
+            continue
+        rel = str(path.relative_to(out_dir))
+        hits = 0
+        raw_data = path.read_bytes()
+        hits += _count_byte_hits(raw_data, id_bytes)
+
+        if path.suffix in {".json", ".csv", ".txt", ".md"} and name_pat is not None:
+            text = raw_data.decode("utf-8", errors="ignore")
+            hits += len({m.group(0) for m in name_pat.finditer(text)})
+        elif path.suffix == ".duckdb":
+            conn = duckdb.connect(str(path), read_only=True)
+            try:
+                tables = {r[0] for r in conn.execute("SHOW TABLES").fetchall()}
+                if "patients" in tables and name_pat is not None:
+                    cols = conn.execute("DESCRIBE patients").fetchall()
+                    varchar_cols = [c[0] for c in cols if "VARCHAR" in c[1].upper()]
+                    str_values: Set[str] = set()
+                    for col in varchar_cols:
+                        vals = conn.execute(
+                            f"SELECT DISTINCT {col} FROM patients WHERE {col} IS NOT NULL"
+                        ).fetchall()
+                        for (v,) in vals:
+                            str_values.add(str(v))
+                    joined = "\n".join(str_values)
+                    hits += len({m.group(0) for m in name_pat.finditer(joined)})
+            finally:
+                conn.close()
+
+        if hits > 0:
+            leaks[rel] = hits
+
+    return leaks
