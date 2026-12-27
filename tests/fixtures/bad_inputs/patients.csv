@@ -1,0 +1,13 @@
+Id,BIRTHDATE,DEATHDATE,SSN,FIRST,LAST,ADDRESS,CITY,ZIP,STATE
+syn-0001,1970-01-10,,000-00-0001,TestOne,Synthetic,1 Main St,Boston,02101,MA
+syn-0002,1971-02-11,,000-00-0002,TestTwo,Synthetic,2 Main St,Boston,02101,MA
+syn-0003,1972-03-12,,000-00-0003,TestThree,Synthetic,3 Main St,Boston,02101,MA
+syn-0004,1973-04-13,,000-00-0004,TestFour,Synthetic,4 Main St,Boston,02101,MA
+syn-0005,1974-05-14,,000-00-0005,TestFive,Synthetic,5 Main St,Boston,02101,MA
+syn-0006,1975-06-15,,000-00-0006,TestSix,Synthetic,6 Main St,Boston,02101,MA
+syn-0007,1976-07-16,,000-00-0007,TestSeven,Synthetic,7 Main St,Boston,02101,MA
+syn-0008,1977-08-17,,000-00-0008,TestEight,Synthetic,8 Main St,Boston,02101,MA
+syn-0009,1978-09-18,,000-00-0009,TestNine,Synthetic,9 Main St,Boston,02101,MA
+syn-0010,1979-10-19,,000-00-0010,TestTen,Synthetic,10 Main St,Boston,02101,MA
+syn-0011,1980-11-20,,000-00-0011,TestEleven,Synthetic,11 Main St,Boston,02101,MA
+syn-0012,1981-12-21,,000-00-0012,TestTwelve,Synthetic,12 Main St,Boston,02101,MA
