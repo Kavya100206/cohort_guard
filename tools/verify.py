@@ -6,6 +6,7 @@ Imports NOTHING from clinical/. Must produce the same cohort count as the pipeli
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 
 try:
@@ -14,6 +15,29 @@ except ImportError as exc:  # pragma: no cover
     raise SystemExit(
         "pandas is required to run tools/verify.py. Install it with: pip install pandas"
     ) from exc
+
+# Independent list of metformin generic and brand/combo names (imports nothing from clinical).
+METFORMIN_TERMS = (
+    "metformin",
+    "glucophage",
+    "glumetza",
+    "fortamet",
+    "riomet",
+    "janumet",
+    "synjardy",
+    "xigduo",
+    "kombiglyze",
+    "jentadueto",
+    "invokamet",
+    "kazano",
+    "actoplus",
+    "segluromet",
+    "avandamet",
+    "prandimet",
+    "glucovance",
+    "metaglip",
+)
+_METFORMIN_RE = re.compile("|".join(re.escape(t) for t in METFORMIN_TERMS), re.IGNORECASE)
 
 
 def compute_research_count(data_dir: Path) -> dict[str, int]:
@@ -40,7 +64,7 @@ def compute_research_count(data_dir: Path) -> dict[str, int]:
     # 2. First metformin START date (calendar date as written) and age >= 18.
     met = meds[
         meds["PATIENT"].isin(known_ids)
-        & meds["DESCRIPTION"].str.lower().str.contains("metformin", regex=False)
+        & meds["DESCRIPTION"].str.contains(_METFORMIN_RE, na=False)
     ].copy()
     met["start_dt"] = pd.to_datetime(met["START"].str.slice(0, 10), format="%Y-%m-%d", errors="coerce")
     met = met[met["start_dt"].notna()]
