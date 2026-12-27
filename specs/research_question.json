@@ -1,0 +1,8 @@
+{
+  "name": "research_question_t2dm_metformin_hba1c",
+  "filters": [
+    {"type": "diagnosis", "code": "44054006"},
+    {"type": "min_age_at_first_drug", "drug": "metformin", "years": 18},
+    {"type": "lab", "loinc": "4548-4", "op": ">", "value": 5.7, "after_first_drug": "metformin"}
+  ]
+}
