@@ -107,7 +107,7 @@ class TestUIServer(unittest.TestCase):
 
     def test_static_assets_and_csp_headers(self) -> None:
         for route, marker in (
-            ("/", b"Count patients. Expose nobody."),
+            ("/", b"Expose nobody."),
             ("/ask", b"Ask a cohort question"),
             ("/attack", b"Two legal answers can expose one person."),
             ("/how-it-works", b"From raw CSV to safe count"),
@@ -116,6 +116,10 @@ class TestUIServer(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertIn(b"CohortGuard", body)
             self.assertIn(marker, body)
+            if route == "/":
+                self.assertIn(b'id="hero-canvas"', body)
+                self.assertIn(b"Every answered query is checked against earlier answers", body)
+                self.assertNotIn(b"Every query joins a locked orthonormal basis", body)
             self.assertIn("default-src 'none'", hdrs.get("Content-Security-Policy", ""))
             self.assertEqual(hdrs.get("X-Content-Type-Options"), "nosniff")
             self.assertEqual(hdrs.get("X-Frame-Options"), "DENY")

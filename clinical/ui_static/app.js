@@ -20,7 +20,7 @@
     return typeof n === "number" ? n.toLocaleString("en-US") : String(n);
   }
 
-  function makeShieldSvg(onTeal) {
+  function makeShieldSvg(onSage) {
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 64 64");
@@ -29,13 +29,13 @@
 
     const path = document.createElementNS(NS, "path");
     path.setAttribute("d", "M32 6 L54 14 V31 C54 44.5 44.5 53.5 32 58 C19.5 53.5 10 44.5 10 31 V14 Z");
-    path.setAttribute("fill", onTeal ? "#2F3128" : "#A9B89A");
+    path.setAttribute("fill", onSage ? "#2F2A26" : "#B5C2A8");
     svg.appendChild(path);
 
     const check = document.createElementNS(NS, "path");
     check.setAttribute("d", "M22 32 L29 39 L43 24");
     check.setAttribute("fill", "none");
-    check.setAttribute("stroke", onTeal ? "#A9B89A" : "#2F3128");
+    check.setAttribute("stroke", onSage ? "#B5C2A8" : "#2F2A26");
     check.setAttribute("stroke-width", "5");
     check.setAttribute("stroke-linecap", "square");
     svg.appendChild(check);
@@ -51,27 +51,311 @@
 
   /* ---------------- HOME ---------------- */
   function initHome() {
-    const svg = document.getElementById("convergence-svg");
+    const canvas = document.getElementById("hero-canvas");
     const toggleBtn = document.getElementById("toggle-hero-motion");
-    const svgCount = document.getElementById("hero-svg-count");
     const homeCount = document.getElementById("home-patient-count");
+    const reducedMotion =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (toggleBtn && svg) {
-      toggleBtn.addEventListener("click", function () {
-        const paused = svg.classList.toggle("is-paused");
+    let targetCount = null;
+    let paused = Boolean(reducedMotion);
+    let rafId = null;
+    let startTime = null;
+    let elapsedBeforePause = 0;
+    let countStartElapsed = null;
+    let lastWidth = 0;
+    let lastHeight = 0;
+
+    // Deterministic seeded PRNG for balanced, organic dot placement.
+    let seed = 42019;
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+
+    const DOT_COUNT = 280;
+    const palette = [
+      "rgba(227, 183, 176, 0.92)", // dusty pink
+      "rgba(227, 183, 176, 0.68)",
+      "rgba(181, 194, 168, 0.88)", // sage
+      "rgba(47, 42, 38, 0.42)",    // dark brown muted
+      "rgba(95, 107, 71, 0.58)",   // olive detail
+    ];
+
+    const dots = [];
+    for (let i = 0; i < DOT_COUNT; i++) {
+      const yNorm = 0.14 + rand() * 0.72;
+      dots.push({
+        baseX: 0.04 + rand() * 0.36,
+        baseY: yNorm,
+        gateY: 0.24 + yNorm * 0.52 + (rand() - 0.5) * 0.08,
+        r: 2.1 + rand() * 3.1,
+        speed: 0.12 + rand() * 0.14,
+        phase: rand(),
+        wobbleAmp: 0.012 + rand() * 0.022,
+        wobbleFreq: 1.4 + rand() * 2.1,
+        color: palette[Math.floor(rand() * palette.length)],
+        orbitAngle: rand() * Math.PI * 2,
+        orbitRadius: rand() * 0.82,
+      });
+    }
+
+    const ripples = [0, 0.5];
+
+    function easeOutCubic(x) {
+      return 1 - Math.pow(1 - x, 3);
+    }
+
+    function sizeCanvas() {
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(300, Math.round(rect.width || 600));
+      const h = Math.max(220, Math.round(rect.height || 440));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (w !== lastWidth || h !== lastHeight || canvas.width !== Math.round(w * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        lastWidth = w;
+        lastHeight = h;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx: ctx, w: w, h: h };
+    }
+
+    function drawFrame(elapsedSec, isStaticFinal) {
+      const sized = sizeCanvas();
+      if (!sized) return;
+      const ctx = sized.ctx;
+      const w = sized.w;
+      const h = sized.h;
+
+      // Subtle warm card background.
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, w, h);
+
+      // Soft dusty-pink ambient shape behind the left dot field.
+      const leftGlow = ctx.createRadialGradient(w * 0.22, h * 0.5, 10, w * 0.22, h * 0.5, w * 0.34);
+      leftGlow.addColorStop(0, "rgba(227, 183, 176, 0.26)");
+      leftGlow.addColorStop(1, "rgba(227, 183, 176, 0)");
+      ctx.fillStyle = leftGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      const gateX = w * 0.49;
+      const circleX = w * 0.765;
+      const circleY = h * 0.5;
+      const circleR = Math.min(w * 0.165, h * 0.255);
+
+      // Subtle guide curve lines toward the gate.
+      ctx.strokeStyle = "rgba(95, 107, 71, 0.10)";
+      ctx.lineWidth = 1;
+      for (let g = 0; g < 5; g++) {
+        const sy = h * (0.2 + g * 0.15);
+        const gy = h * (0.3 + g * 0.1);
+        ctx.beginPath();
+        ctx.moveTo(w * 0.05, sy);
+        ctx.bezierCurveTo(w * 0.28, sy, w * 0.38, gy, gateX, gy);
+        ctx.bezierCurveTo(gateX + w * 0.08, gy, circleX - circleR * 1.15, circleY, circleX, circleY);
+        ctx.stroke();
+      }
+
+      // Soft vertical audit gate glow + crisp olive rule.
+      ctx.fillStyle = "rgba(227, 183, 176, 0.32)";
+      ctx.fillRect(gateX - 10, h * 0.11, 20, h * 0.76);
+      ctx.fillStyle = "rgba(181, 194, 168, 0.42)";
+      ctx.fillRect(gateX - 3, h * 0.11, 6, h * 0.76);
+      ctx.fillStyle = "#5F6B47";
+      ctx.fillRect(gateX - 0.75, h * 0.11, 1.5, h * 0.76);
+
+      // Draw drifting & flowing dots.
+      const tFlow = isStaticFinal ? 1.8 : elapsedSec;
+      for (let i = 0; i < dots.length; i++) {
+        const d = dots[i];
+        const p = (d.phase + tFlow * d.speed) % 1;
+        let x;
+        let y;
+        let alpha = 1;
+        let r = d.r;
+        let fill = d.color;
+
+        if (p < 0.48) {
+          // Drift across the left side into the audit gate.
+          const u = p / 0.48;
+          const ease = u * u * (3 - 2 * u);
+          x = (d.baseX * (1 - ease) + 0.49 * ease) * w;
+          const wobble = Math.sin(tFlow * d.wobbleFreq + i * 0.7) * d.wobbleAmp * (1 - ease * 0.8);
+          y = (d.baseY * (1 - ease) + d.gateY * ease + wobble) * h;
+          alpha = u < 0.12 ? u / 0.12 : 1;
+        } else if (p < 0.86) {
+          // Passed through the audit gate: shift to sage and curve into the aggregate circle.
+          const u = (p - 0.48) / 0.38;
+          const ease = easeOutCubic(u);
+          x = gateX + (circleX - gateX) * ease;
+          const startY = d.gateY * h;
+          const endY = circleY + Math.sin(d.orbitAngle) * circleR * d.orbitRadius * 0.55;
+          const curve = Math.sin(u * Math.PI) * (d.baseY - 0.5) * h * 0.12;
+          y = startY + (endY - startY) * ease + curve;
+          fill = "#8EA37C";
+          alpha = u > 0.72 ? Math.max(0, 1 - (u - 0.72) / 0.28) : 0.92;
+          r = d.r * (1 - u * 0.35);
+        } else {
+          // Brief pause inside the circle before cycling again.
+          continue;
+        }
+
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Subtle ripple rings around the sage aggregate circle.
+      if (!isStaticFinal) {
+        for (let k = 0; k < ripples.length; k++) {
+          const rp = (elapsedSec * 0.42 + ripples[k]) % 1;
+          const rr = circleR + rp * Math.min(w, h) * 0.085;
+          ctx.strokeStyle = "rgba(181, 194, 168, " + (0.55 * (1 - rp)).toFixed(3) + ")";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(circleX, circleY, rr, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // Big sage circle + crisp inner hairline ring.
+      const pulse = isStaticFinal ? 1 : 1 + Math.sin(elapsedSec * 2.2) * 0.015;
+      const drawR = circleR * pulse;
+
+      ctx.fillStyle = "rgba(181, 194, 168, 0.28)";
+      ctx.beginPath();
+      ctx.arc(circleX, circleY, drawR + 12, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#B5C2A8";
+      ctx.beginPath();
+      ctx.arc(circleX, circleY, drawR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(47, 42, 38, 0.16)";
+      ctx.lineWidth = 1.75;
+      ctx.beginPath();
+      ctx.arc(circleX, circleY, drawR - 9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Rising count inside the circle.
+      let countLabel = "…";
+      if (targetCount !== null) {
+        if (isStaticFinal) {
+          countLabel = formatNumber(targetCount);
+        } else {
+          if (countStartElapsed === null) countStartElapsed = elapsedSec;
+          const prog = Math.min(1, Math.max(0, (elapsedSec - countStartElapsed) / 2.6));
+          const shown = Math.round(targetCount * easeOutCubic(prog));
+          countLabel = formatNumber(shown);
+        }
+      }
+
+      const fontSize = Math.max(26, Math.round(drawR * 0.48));
+      ctx.fillStyle = "#2F2A26";
+      ctx.font = "800 " + fontSize + "px ui-sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(countLabel, circleX, circleY - drawR * 0.08);
+
+      const subSize = Math.max(9, Math.round(drawR * 0.13));
+      ctx.font = "800 " + subSize + "px ui-sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif";
+      ctx.fillStyle = "rgba(47, 42, 38, 0.85)";
+      ctx.fillText("SAFE COUNT", circleX, circleY + drawR * 0.30);
+
+      // Minimal captions aligned cleanly below/above zones.
+      const capSize = Math.max(9.5, Math.min(11, Math.round(w * 0.019)));
+      ctx.font = "700 " + capSize + "px ui-sans-serif, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif";
+      ctx.fillStyle = "#5F6B47";
+      ctx.textAlign = "center";
+      ctx.fillText("AUDIT GATE", gateX, h * 0.068);
+      ctx.fillStyle = "rgba(47, 42, 38, 0.72)";
+      ctx.fillText("INDIVIDUAL RECORDS", w * 0.23, h * 0.925);
+      ctx.fillText("ONE AGGREGATE", circleX, h * 0.925);
+
+      if (targetCount !== null) {
+        canvas.dataset.count = formatNumber(targetCount);
+        canvas.dataset.shownCount = countLabel;
+      }
+    }
+
+    function stopLoop() {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function tick(now) {
+      if (paused) return;
+      if (startTime === null) startTime = now;
+      const elapsedSec = elapsedBeforePause + (now - startTime) / 1000;
+      drawFrame(elapsedSec, false);
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    function updateToggleLabel() {
+      if (toggleBtn) {
         toggleBtn.textContent = paused ? "Play animation" : "Pause animation";
+      }
+    }
+
+    if (canvas) {
+      window.addEventListener("resize", function () {
+        drawFrame(elapsedBeforePause, paused && reducedMotion);
+      });
+      if (paused) {
+        drawFrame(0, true);
+      } else {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    }
+    updateToggleLabel();
+
+    if (toggleBtn && canvas) {
+      toggleBtn.addEventListener("click", function () {
+        if (paused) {
+          paused = false;
+          startTime = null;
+          updateToggleLabel();
+          rafId = window.requestAnimationFrame(tick);
+        } else {
+          if (startTime !== null) {
+            elapsedBeforePause += (performance.now() - startTime) / 1000;
+            startTime = null;
+          }
+          paused = true;
+          stopLoop();
+          updateToggleLabel();
+          drawFrame(elapsedBeforePause, false);
+        }
       });
     }
 
     fetchInfo()
       .then(function (info) {
         if (!info) return;
-        const formatted = formatNumber(info.patient_count);
-        if (svgCount) svgCount.textContent = formatted;
+        targetCount = info.patient_count;
+        const formatted = formatNumber(targetCount);
         if (homeCount) homeCount.textContent = formatted;
+        if (canvas) {
+          canvas.setAttribute(
+            "aria-label",
+            "Hundreds of patient dots flow through the audit gate and gather into one safe count of " +
+              formatted +
+              "."
+          );
+          if (paused) drawFrame(elapsedBeforePause, true);
+        }
       })
       .catch(function () {
-        if (svgCount) svgCount.textContent = "Safe";
+        if (canvas) drawFrame(elapsedBeforePause, true);
       });
   }
 
