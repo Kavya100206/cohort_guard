@@ -6,3 +6,4 @@
     {"type": "lab", "loinc": "4548-4", "op": ">", "value": 5.7, "after_first_drug": "metformin"}
   ]
 }
+

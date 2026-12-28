@@ -24,3 +24,4 @@
 - **Limits:** The auditor blocks solving a single patient, but two answers can still reveal a group of 2 to 9; I would fix this by comparing each query with answered ones. It does not stop boolean 0/1 inference or outside knowledge. Data-dependent refusals can leak slightly (Kenthapadi et al., 2005), shared history can exhaust budget, and `clean.duckdb` event dates/coarse demographics remain readable on disk.
 - **Left out:** Auth, differential privacy, cloud deploy, FHIR/DICOM, LLMs in the pipeline.
 - **AI log:** After the UI was added, I asked for a full backend check including a fresh clone. It showed that `pytest -v` failed there, which was then fixed. I had the code and claims reviewed, and chose to fix the drug text leak and the encoding crash. I left the small group gap as a documented limit because changing the refusal rule this late was risky. (Full step log: [AI_LOG.md](AI_LOG.md).)
+

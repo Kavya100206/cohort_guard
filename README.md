@@ -76,3 +76,4 @@ bash tools/demo.sh
 ## Privacy & repository hygiene
 
 No patient data, DuckDB databases, audit state, or HMAC salts are committed to this repository. Running `clinical run` creates a gitignored local salt file (`.clinical.salt`, mode `0600`) if `CLINICAL_SALT` is unset.
+
