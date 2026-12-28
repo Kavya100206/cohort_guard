@@ -16,10 +16,11 @@
 
 ## Attack & Auditor (Original Feature)
 
-Using **only** `clinical.api.query_counts`: `--audit off` (available only on `attack`) isolates one patient in **18 legal queries** (`[85, 84]` at HbA1c `(6.4, 6.5]`, `diagnosis: "yes"`); `--audit on` blocks at **query #16**. `clinical/audit.py` applies **Audit Expert** (Chin & Ozsoyoglu, 1982) and differencing theory (Dwork & Roth): a file-locked (`fcntl.flock`), persistent orthonormal basis `Q` (double Gram-Schmidt, `numpy`) over answered 0/1 patient vectors bound to `dataset_hash`. Repeated/dependent queries (`||r|| <= 1e-9`) pass without growing `Q`; `< 10` refusals never enter `Q`. `query` always runs with auditing enabled.
+- **Attack & Auditor (`clinical/audit.py`):** Using **only** `clinical.api.query_counts`, `--audit off` (`attack` only) isolates one patient in **18 queries** (`[85, 84]` at HbA1c `(6.4, 6.5]`, `diagnosis: "yes"`); `--audit on` blocks at **query #16**. Implements **Audit Expert** (Chin & Ozsoyoglu, 1982; Dwork & Roth): a file-locked persistent orthonormal basis `Q` (double Gram-Schmidt, `numpy`) over answered 0/1 vectors bound to `dataset_hash`. Dependent queries (`||r|| <= 1e-9`) pass without growing `Q`; `< 10` refusals never enter `Q`. `query` always audits.
+- **Local Web UI (`clinical/ui.py`):** Stdlib server bound to `127.0.0.1` (`python -m clinical ui --db ./out`) serving Home, Ask, Attack, and How it works with strict CSP, Host/cross-site checks, JSON-only POST, always-on auditing, and isolated temp copies for Attack.
 
 ## Limits, Left Out & AI Log
 
 - **Limits:** Stops exact linear reconstruction only — not boolean 0/1 inference, outside knowledge, or groups of 2–9. Data-dependent refusals can leak (simulatable auditing, Kenthapadi et al., 2005). Shared history can exhaust budget. Event dates, coarse demographics, and `audit_state.npz` are accessible to anyone with direct filesystem access.
-- **Left out:** UI, auth, differential privacy, cloud deploy, FHIR/DICOM, LLMs in the pipeline.
+- **Left out:** Auth, differential privacy, cloud deploy, FHIR/DICOM, LLMs in the pipeline.
 - **AI log:** See [AI_LOG.md](AI_LOG.md). Key fixes from review: rejecting `NaN`/`inf`, strict full-timestamp parsing, overflow-safe date shifting, case-insensitive units, honest unmapped drug flagging, removing `--audit off` from `query`, locking `audit_state.npz`, brand-aware `verify.py`, single DuckDB evaluator, and broader leak scanning.

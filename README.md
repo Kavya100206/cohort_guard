@@ -57,6 +57,14 @@ python -m clinical attack --db ./out --audit on
 
 The attacker uses only `clinical.api.query_counts` (no direct database reads, no hardcoded patient IDs). With `--audit off`, it isolates a single patient by subtracting two legal HbA1c threshold counts and learns whether they have `SNOMED 44054006`. With `--audit on`, the Audit Expert auditor refuses the query before any patient becomes solvable.
 
+## Web UI
+
+```bash
+python -m clinical ui --db ./out
+```
+
+Opens a local-only stdlib web UI on `http://127.0.0.1:8765/` (`/` Home, `/ask` cohort builder, `/attack` step-by-step differencing story, `/how-it-works` pipeline flow and row accounting). Queries always run with auditing on, no patient rows are exposed, and the Attack demo runs on isolated temporary copies of `clean.duckdb`.
+
 ## Demo & tests
 
 ```bash
