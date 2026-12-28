@@ -10,9 +10,16 @@ Privacy guarantees:
 from __future__ import annotations
 
 import csv
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Tuple
+
+_SURROGATE_ESCAPE_RE = re.compile(r"[\udc80-\udcff]")
+
+
+def _has_invalid_utf8(values: List[str] | Tuple[str, ...]) -> bool:
+    return any(_SURROGATE_ESCAPE_RE.search(v) is not None for v in values)
 
 REQUIRED_COLUMNS: Dict[str, Tuple[str, ...]] = {
     "patients.csv": ("Id", "BIRTHDATE", "DEATHDATE"),
@@ -75,7 +82,7 @@ def _read_single_csv(path: Path, name: str) -> RawTable:
     deduplicated = 0
     rejected_ingest = 0
 
-    with path.open("r", encoding="utf-8-sig", newline="") as fh:
+    with path.open("r", encoding="utf-8-sig", errors="surrogateescape", newline="") as fh:
         reader = csv.reader(fh)
         try:
             header = next(reader)
@@ -85,6 +92,9 @@ def _read_single_csv(path: Path, name: str) -> RawTable:
             raise SchemaError(f"Invalid UTF-8 encoding in file: {name}") from exc
         except csv.Error as exc:
             raise SchemaError(f"Malformed CSV header in {name}") from exc
+
+        if _has_invalid_utf8(header):
+            raise SchemaError(f"Invalid UTF-8 encoding in header of {name}")
 
         header = [h.strip() for h in header]
         if len(header) != len(set(header)):
@@ -101,11 +111,6 @@ def _read_single_csv(path: Path, name: str) -> RawTable:
                 raw_row = next(reader)
             except StopIteration:
                 break
-            except UnicodeDecodeError:
-                rows_read += 1
-                rejected_ingest += 1
-                rejects.append(RejectEntry(name, start_line, "INVALID_ENCODING"))
-                continue
             except csv.Error:
                 rows_read += 1
                 rejected_ingest += 1
@@ -113,6 +118,10 @@ def _read_single_csv(path: Path, name: str) -> RawTable:
                 continue
 
             rows_read += 1
+            if _has_invalid_utf8(raw_row):
+                rejected_ingest += 1
+                rejects.append(RejectEntry(name, start_line, "INVALID_ENCODING"))
+                continue
             if len(raw_row) != expected_len:
                 rejected_ingest += 1
                 rejects.append(RejectEntry(name, start_line, "WRONG_COLUMN_COUNT"))

@@ -153,11 +153,55 @@ class TestIngest(unittest.TestCase):
                 text=True,
                 check=False,
             )
-            self.assertEqual(proc_body.returncode, 1)
+            self.assertEqual(proc_body.returncode, 0)
             self.assertNotIn("Traceback", proc_body.stdout + proc_body.stderr)
-            err_body = json.loads(proc_body.stderr)
-            self.assertEqual(err_body["status"], "error")
-            self.assertIn("UTF-8", err_body["reason"])
+            report = json.loads(proc_body.stdout)
+            self.assertEqual(report["files"]["observations.csv"]["rejected_by_reason"]["INVALID_ENCODING"], 1)
+
+    def test_large_file_single_bad_utf8_row_keeps_all_good_rows(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "data"
+            out_dir = Path(td) / "out"
+            salt_file = Path(td) / "test.salt"
+            root.mkdir()
+            _make_minimal_folder(root)
+
+            lines = [b"DATE,PATIENT,CODE,DESCRIPTION,VALUE,UNITS\n"]
+            for i in range(3000):
+                val = f"{5.0 + (i % 40) * 0.1:.1f}".encode("ascii")
+                lines.append(f"2016-02-01T00:00:00Z,p-1,4548-4,Row{i},".encode("ascii") + val + b",%\n")
+            lines.append(b"2016-02-01T00:00:00Z,p-1,4548-4,\xffBadMiddleRow,6.2,%\n")
+            for i in range(3000):
+                val = f"{5.0 + (i % 40) * 0.1:.1f}".encode("ascii")
+                lines.append(f"2016-02-02T00:00:00Z,p-1,4548-4,After{i},".encode("ascii") + val + b",%\n")
+            (root / "observations.csv").write_bytes(b"".join(lines))
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "clinical",
+                    "run",
+                    "--data",
+                    str(root),
+                    "--out",
+                    str(out_dir),
+                    "--salt-file",
+                    str(salt_file),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0)
+            self.assertNotIn("Traceback", proc.stdout + proc.stderr)
+            report = json.loads(proc.stdout)
+            obs = report["files"]["observations.csv"]
+            self.assertEqual(obs["rows_read"], 6001)
+            self.assertEqual(obs["kept"], 6000)
+            self.assertEqual(obs["rejected"], 1)
+            self.assertEqual(obs["deduplicated"], 0)
+            self.assertEqual(obs["rejected_by_reason"], {"INVALID_ENCODING": 1})
 
 
 if __name__ == "__main__":
