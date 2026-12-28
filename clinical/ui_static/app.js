@@ -887,8 +887,10 @@
       });
 
       const unmapped =
-        info && info.run_report && Array.isArray(info.run_report.unmapped_drug_descriptions)
-          ? info.run_report.unmapped_drug_descriptions.length
+        info &&
+        info.run_report &&
+        typeof info.run_report.unmapped_drug_description_count === "number"
+          ? info.run_report.unmapped_drug_description_count
           : 0;
       const multiUnits =
         info && info.run_report && info.run_report.multi_unit_loinc_codes

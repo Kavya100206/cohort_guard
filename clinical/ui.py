@@ -113,10 +113,16 @@ def load_ui_info(db_dir: Path) -> Dict[str, Any]:
         try:
             loaded = json.loads(report_path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
+                raw_unmapped_count = loaded.get("unmapped_drug_description_count")
+                if isinstance(raw_unmapped_count, int) and not isinstance(raw_unmapped_count, bool):
+                    unmapped_count = raw_unmapped_count
+                else:
+                    legacy_unmapped = loaded.get("unmapped_drug_descriptions")
+                    unmapped_count = len(legacy_unmapped) if isinstance(legacy_unmapped, list) else 0
                 run_report = {
                     "date_shifted": loaded.get("date_shifted", date_shifted),
                     "files": loaded.get("files", {}),
-                    "unmapped_drug_descriptions": loaded.get("unmapped_drug_descriptions", []),
+                    "unmapped_drug_description_count": unmapped_count,
                     "multi_unit_loinc_codes": loaded.get("multi_unit_loinc_codes", {}),
                     "research_question_comparison": loaded.get("research_question_comparison", {}),
                 }

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import csv
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -102,6 +105,59 @@ class TestIngest(unittest.TestCase):
             with self.assertRaises(SchemaError) as ctx:
                 ingest_folder(root)
             self.assertIn("UNITS", str(ctx.exception))
+
+    def test_non_utf8_file_gives_clean_error_without_traceback(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "bad_header"
+            out_dir = Path(td) / "out_header"
+            root.mkdir()
+            _make_minimal_folder(root)
+            (root / "patients.csv").write_bytes(b"Id,BIRTHDATE,DEATHDATE\xff\xfe\np-1,1980-01-01,\n")
+
+            proc = subprocess.run(
+                [sys.executable, "-m", "clinical", "run", "--data", str(root), "--out", str(out_dir)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 1)
+            combined = proc.stdout + proc.stderr
+            self.assertNotIn("Traceback", combined)
+            err = json.loads(proc.stderr)
+            self.assertEqual(err["status"], "error")
+            self.assertIn("UTF-8", err["reason"])
+
+            root_body = Path(td) / "bad_body"
+            out_body = Path(td) / "out_body"
+            salt_file = Path(td) / "test.salt"
+            root_body.mkdir()
+            _make_minimal_folder(root_body)
+            (root_body / "observations.csv").write_bytes(
+                b"DATE,PATIENT,CODE,DESCRIPTION,VALUE,UNITS\n"
+                b"2016-02-01T00:00:00Z,p-1,4548-4,\xffBadRow,6.2,%\n"
+            )
+            proc_body = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "clinical",
+                    "run",
+                    "--data",
+                    str(root_body),
+                    "--out",
+                    str(out_body),
+                    "--salt-file",
+                    str(salt_file),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc_body.returncode, 1)
+            self.assertNotIn("Traceback", proc_body.stdout + proc_body.stderr)
+            err_body = json.loads(proc_body.stderr)
+            self.assertEqual(err_body["status"], "error")
+            self.assertIn("UTF-8", err_body["reason"])
 
 
 if __name__ == "__main__":

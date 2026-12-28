@@ -127,6 +127,45 @@ class TestCLI(unittest.TestCase):
             self.assertEqual(rc3, 0)
             self.assertEqual(json.loads(buf3.getvalue())["count"], 30)
 
+    def test_unmapped_drug_description_never_written_to_report_or_stdout(self) -> None:
+        fake_name = "AliceExampleName"
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td) / "data"
+            out_dir = Path(td) / "out"
+            salt_file = Path(td) / "test.salt"
+            data_dir.mkdir()
+            with (data_dir / "patients.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["Id", "BIRTHDATE", "DEATHDATE", "STATE"])
+                w.writerow(["p-001", "1980-01-01", "", "MA"])
+            with (data_dir / "conditions.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["START", "STOP", "PATIENT", "CODE", "DESCRIPTION"])
+                w.writerow(["2015-01-01", "", "p-001", "44054006", "Diabetes"])
+            with (data_dir / "medications.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["START", "STOP", "PATIENT", "CODE", "DESCRIPTION"])
+                w.writerow(["2016-01-01T00:00:00Z", "", "p-001", "999999", f"{fake_name} Syrup 10 MG"])
+            with (data_dir / "observations.csv").open("w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f)
+                w.writerow(["DATE", "PATIENT", "CODE", "DESCRIPTION", "VALUE", "UNITS"])
+                w.writerow(["2016-02-01T00:00:00Z", "p-001", "4548-4", "HbA1c", "6.2", "%"])
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = cli_main(
+                    ["run", "--data", str(data_dir), "--out", str(out_dir), "--salt-file", str(salt_file)]
+                )
+            self.assertEqual(rc, 0)
+            stdout_text = buf.getvalue()
+            report_text = (out_dir / "run_report.json").read_text(encoding="utf-8")
+            self.assertNotIn(fake_name, stdout_text)
+            self.assertNotIn(fake_name, report_text)
+            self.assertNotIn("unmapped_drug_descriptions", stdout_text)
+            self.assertNotIn("unmapped_drug_descriptions", report_text)
+            report = json.loads(report_text)
+            self.assertEqual(report["unmapped_drug_description_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

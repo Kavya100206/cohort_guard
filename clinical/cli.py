@@ -125,7 +125,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             }
             for fname, acc in norm.accounting.items()
         },
-        "unmapped_drug_descriptions": norm.unmapped_drug_descriptions,
+        "unmapped_drug_description_count": len(norm.unmapped_drug_descriptions),
         "multi_unit_loinc_codes": norm.multi_unit_loinc_codes,
         "research_question_comparison": research_comparison,
     }

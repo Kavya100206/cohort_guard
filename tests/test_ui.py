@@ -61,7 +61,7 @@ def _build_ui_fixture(out_dir: Path) -> None:
                     }
                     for fname, acc in norm.accounting.items()
                 },
-                "unmapped_drug_descriptions": [],
+                "unmapped_drug_description_count": 0,
                 "multi_unit_loinc_codes": {},
                 "research_question_comparison": {"with_flagged_rows": 25, "without_flagged_rows": 25},
             }
@@ -165,6 +165,22 @@ class TestUIServer(unittest.TestCase):
         dx_codes = {d["code"] for d in info["catalog"]["diagnoses"]}
         self.assertIn("44054006", dx_codes)
         self.assertNotIn("99999999", dx_codes)
+
+    def test_info_never_exposes_raw_unmapped_drug_descriptions(self) -> None:
+        fake_name = "AliceExampleName"
+        report_path = self.out_dir / "run_report.json"
+        legacy = json.loads(report_path.read_text(encoding="utf-8"))
+        legacy.pop("unmapped_drug_description_count", None)
+        legacy["unmapped_drug_descriptions"] = [f"{fake_name} Mystery Tablet"]
+        report_path.write_text(json.dumps(legacy), encoding="utf-8")
+
+        status, _, raw = self._req("GET", "/api/info")
+        self.assertEqual(status, 200)
+        text = raw.decode("utf-8")
+        self.assertNotIn(fake_name, text)
+        self.assertNotIn("unmapped_drug_descriptions", text)
+        info = json.loads(text)
+        self.assertEqual(info["run_report"]["unmapped_drug_description_count"], 1)
 
     def test_query_enforces_audit_suppression_and_rejects_audit_toggle(self) -> None:
         # Attempt to pass audit: false must be refused.

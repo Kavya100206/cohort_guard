@@ -81,6 +81,10 @@ def _read_single_csv(path: Path, name: str) -> RawTable:
             header = next(reader)
         except StopIteration as exc:
             raise SchemaError(f"Empty CSV file (missing header): {name}") from exc
+        except UnicodeDecodeError as exc:
+            raise SchemaError(f"Invalid UTF-8 encoding in file: {name}") from exc
+        except csv.Error as exc:
+            raise SchemaError(f"Malformed CSV header in {name}") from exc
 
         header = [h.strip() for h in header]
         if len(header) != len(set(header)):
