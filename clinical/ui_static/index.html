@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CohortGuard — Private Clinical Cohort Counts</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-page="home">
+  <a href="#main-content" class="skip-link visually-hidden">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-link">
+        <svg class="brand-mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+          <circle cx="5" cy="7" r="2.2" fill="#2F2A26" opacity="0.65"></circle>
+          <circle cx="5" cy="14" r="2.2" fill="#5F6B47" opacity="0.72"></circle>
+          <circle cx="5" cy="21" r="2.2" fill="#E3B7B0"></circle>
+          <circle cx="11" cy="10.5" r="2.2" fill="#E3B7B0" opacity="0.9"></circle>
+          <circle cx="11" cy="17.5" r="2.2" fill="#B5C2A8"></circle>
+          <circle cx="21" cy="14" r="6" fill="#B5C2A8"></circle>
+        </svg>
+        <span class="brand-name">CohortGuard</span>
+      </a>
+      <nav aria-label="Primary" class="site-nav">
+        <a href="/" aria-current="page">Home</a>
+        <a href="/ask">Ask</a>
+        <a href="/attack">Attack</a>
+        <a href="/how-it-works">How it works</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="hero-band" aria-labelledby="hero-heading">
+      <div class="hero-blob" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="hero-kicker">Mini Clinical Data Platform</p>
+          <h1 id="hero-heading">
+            <span class="hero-line">Count patients.</span>
+            <span class="hero-line"><span class="hl-pink">Expose nobody.</span></span>
+          </h1>
+          <p class="hero-lead">
+            CohortGuard turns raw clinical CSVs into a pseudonymised DuckDB store, then guards
+            every answer with small-cell suppression and a linear-algebra query auditor.
+          </p>
+          <div class="hero-actions">
+            <a href="/ask" class="btn btn-teal">Ask a question</a>
+            <a href="/attack" class="btn btn-amber-outline">Watch the attack</a>
+          </div>
+          <p class="hero-meta" id="hero-meta">
+            All queries are audited automatically. Zero patient rows ever leave the database.
+          </p>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-canvas-wrap">
+            <div class="hero-canvas-backdrop" aria-hidden="true"></div>
+            <div class="hero-canvas-card">
+              <canvas
+                id="hero-canvas"
+                class="hero-canvas"
+                role="img"
+                aria-label="Hundreds of patient dots flowing through the audit gate and gathering into one safe aggregate count."
+              ></canvas>
+            </div>
+          </div>
+          <button type="button" id="toggle-hero-motion" class="btn-subtle-light">Pause animation</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-blocks" aria-label="Core capabilities">
+      <div class="container blocks-grid">
+        <article class="color-block block-teal">
+          <p class="block-kicker">Clean store</p>
+          <p class="block-stat" id="home-patient-count">—</p>
+          <h2>Pseudonymised patients ready to query</h2>
+          <p>
+            Names, addresses, fine geography, birth dates, and death dates are removed before data
+            enters DuckDB, and IDs are replaced with made-up ones.
+          </p>
+          <a href="/ask" class="block-link">Build a question</a>
+        </article>
+
+        <article class="color-block block-amber">
+          <p class="block-kicker">Why under-10 fails</p>
+          <h2>Subtract two legal counts to isolate one person</h2>
+          <p>
+            Refusing counts below 10 is still breakable by differencing. Step through the real
+            attack, then watch the auditor block it.
+          </p>
+          <a href="/attack" class="block-link">Open attack story</a>
+        </article>
+
+        <article class="color-block block-indigo">
+          <p class="block-kicker">Audit Expert math</p>
+          <h2>Every answered query is checked against earlier answers</h2>
+          <p>
+            A persistent linear-algebra history tracks answered queries so no combination reveals
+            a single patient.
+          </p>
+          <a href="/how-it-works" class="block-link block-link-light">Explore pipeline</a>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>CohortGuard</strong> · Synthetic data only · Data credit: Coherent Data Set, MITRE, CC BY 4.0</p>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
