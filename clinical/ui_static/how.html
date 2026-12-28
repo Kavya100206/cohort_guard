@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How it works | CohortGuard</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-page="how">
+  <a href="#main-content" class="skip-link visually-hidden">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-link">
+        <svg class="brand-mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+          <circle cx="5" cy="7" r="2.2" fill="#F7F8FC" opacity="0.72"></circle>
+          <circle cx="5" cy="14" r="2.2" fill="#F7F8FC" opacity="0.52"></circle>
+          <circle cx="5" cy="21" r="2.2" fill="#F2A93B"></circle>
+          <circle cx="11" cy="10.5" r="2.2" fill="#F7F8FC" opacity="0.65"></circle>
+          <circle cx="11" cy="17.5" r="2.2" fill="#0F9D8A"></circle>
+          <circle cx="21" cy="14" r="6" fill="#0F9D8A"></circle>
+        </svg>
+        <span class="brand-name">CohortGuard</span>
+      </a>
+      <nav aria-label="Primary" class="site-nav">
+        <a href="/">Home</a>
+        <a href="/ask">Ask</a>
+        <a href="/attack">Attack</a>
+        <a href="/how-it-works" aria-current="page">How it works</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="page-banner" aria-labelledby="how-heading">
+      <div class="container">
+        <p class="hero-kicker">Inspect every stage</p>
+        <h1 id="how-heading">From raw CSV to safe count</h1>
+        <p class="banner-lead" id="dataset-summary">
+          Click any stage below to open a plain-English explanation, a made-up example, and real
+          row counts from run_report.json.
+        </p>
+      </div>
+    </section>
+
+    <section class="page-body">
+      <div class="container">
+        <div class="flow-track" role="group" aria-label="Pipeline stages">
+          <button type="button" class="flow-node flow-indigo" data-stage="raw">
+            <span class="flow-num">01</span>
+            <span class="flow-title">Raw CSVs</span>
+            <span class="flow-sub" id="flow-sub-raw">4 input files</span>
+          </button>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <button type="button" class="flow-node flow-indigo" data-stage="ingest">
+            <span class="flow-num">02</span>
+            <span class="flow-title">Ingest &amp; dedup</span>
+            <span class="flow-sub" id="flow-sub-ingest">Balanced accounting</span>
+          </button>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <button type="button" class="flow-node flow-amber" data-stage="normalize">
+            <span class="flow-num">03</span>
+            <span class="flow-title">Normalize</span>
+            <span class="flow-sub" id="flow-sub-normalize">Dates, drugs &amp; units</span>
+          </button>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <button type="button" class="flow-node flow-indigo" data-stage="privacy">
+            <span class="flow-num">04</span>
+            <span class="flow-title">Pseudonymise</span>
+            <span class="flow-sub" id="flow-sub-privacy">HMAC-SHA256</span>
+          </button>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <button type="button" class="flow-node flow-indigo" data-stage="duckdb">
+            <span class="flow-num">05</span>
+            <span class="flow-title">Clean DuckDB</span>
+            <span class="flow-sub" id="flow-sub-duckdb">No PII or birth dates</span>
+          </button>
+          <span class="flow-arrow" aria-hidden="true">→</span>
+          <button type="button" class="flow-node flow-teal" data-stage="audit">
+            <span class="flow-num">06</span>
+            <span class="flow-title">Safe answer</span>
+            <span class="flow-sub" id="flow-sub-audit">Suppressed &amp; audited</span>
+          </button>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="accounting-caption" class="table-wrapper">
+          <table id="accounting-table" class="accounting-table">
+            <caption id="accounting-caption">Per-file row accounting from run_report.json</caption>
+            <thead>
+              <tr>
+                <th scope="col">File</th>
+                <th scope="col">Read</th>
+                <th scope="col">Kept</th>
+                <th scope="col">Rejected</th>
+                <th scope="col">Deduplicated</th>
+                <th scope="col">Flagged</th>
+              </tr>
+            </thead>
+            <tbody id="accounting-tbody">
+              <tr>
+                <th scope="row">Loading</th>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+                <td>—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="stage-dialog" class="stage-dialog" closedby="any" aria-labelledby="stage-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <p id="stage-dialog-kicker" class="slab-kicker">Stage</p>
+        <h1 id="stage-dialog-title" class="dialog-title">Stage title</h1>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn-dialog-close" autofocus>Close</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <p id="stage-dialog-desc" class="dialog-desc"></p>
+      <div class="dialog-example">
+        <p class="dialog-subhead">Made-up example</p>
+        <p id="stage-dialog-example" class="dialog-code"></p>
+      </div>
+      <div class="dialog-counts">
+        <p class="dialog-subhead">Real counts from this dataset</p>
+        <ul id="stage-dialog-counts" class="dialog-count-list"></ul>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>CohortGuard</strong> · Synthetic data only · Data credit: Coherent Data Set, MITRE, CC BY 4.0</p>
+      <a href="https://github.com/Kavya100206/cohortguard" rel="noopener noreferrer">GitHub repository</a>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

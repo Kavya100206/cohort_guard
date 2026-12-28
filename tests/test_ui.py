@@ -106,12 +106,19 @@ class TestUIServer(unittest.TestCase):
         self.assertEqual(args.port, 9001)
 
     def test_static_assets_and_csp_headers(self) -> None:
-        status, hdrs, body = self._req("GET", "/")
-        self.assertEqual(status, 200)
-        self.assertIn(b"CohortGuard", body)
-        self.assertIn("default-src 'none'", hdrs.get("Content-Security-Policy", ""))
-        self.assertEqual(hdrs.get("X-Content-Type-Options"), "nosniff")
-        self.assertEqual(hdrs.get("X-Frame-Options"), "DENY")
+        for route, marker in (
+            ("/", b"Count patients. Expose nobody."),
+            ("/ask", b"Ask a cohort question"),
+            ("/attack", b"Two legal answers can expose one person."),
+            ("/how-it-works", b"From raw CSV to safe count"),
+        ):
+            status, hdrs, body = self._req("GET", route)
+            self.assertEqual(status, 200)
+            self.assertIn(b"CohortGuard", body)
+            self.assertIn(marker, body)
+            self.assertIn("default-src 'none'", hdrs.get("Content-Security-Policy", ""))
+            self.assertEqual(hdrs.get("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(hdrs.get("X-Frame-Options"), "DENY")
         for asset in ("/styles.css", "/app.js"):
             st, _, abody = self._req("GET", asset)
             self.assertEqual(st, 200)

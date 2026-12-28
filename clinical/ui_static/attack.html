@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attack Demo | CohortGuard</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-page="attack">
+  <a href="#main-content" class="skip-link visually-hidden">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-link">
+        <svg class="brand-mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+          <circle cx="5" cy="7" r="2.2" fill="#F7F8FC" opacity="0.72"></circle>
+          <circle cx="5" cy="14" r="2.2" fill="#F7F8FC" opacity="0.52"></circle>
+          <circle cx="5" cy="21" r="2.2" fill="#F2A93B"></circle>
+          <circle cx="11" cy="10.5" r="2.2" fill="#F7F8FC" opacity="0.65"></circle>
+          <circle cx="11" cy="17.5" r="2.2" fill="#0F9D8A"></circle>
+          <circle cx="21" cy="14" r="6" fill="#0F9D8A"></circle>
+        </svg>
+        <span class="brand-name">CohortGuard</span>
+      </a>
+      <nav aria-label="Primary" class="site-nav">
+        <a href="/">Home</a>
+        <a href="/ask">Ask</a>
+        <a href="/attack" aria-current="page">Attack</a>
+        <a href="/how-it-works">How it works</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="page-banner" aria-labelledby="attack-heading">
+      <div class="container">
+        <p class="hero-kicker kicker-amber">Interactive differencing story</p>
+        <h1 id="attack-heading">Two legal answers can expose one person.</h1>
+        <p class="banner-lead">
+          Run the real attacker against two isolated temporary copies of this dataset so your
+          real audit history stays untouched, then step through how the auditor shield stops it.
+        </p>
+      </div>
+    </section>
+
+    <section class="page-body">
+      <div class="container">
+        <div class="story-toolbar">
+          <button type="button" id="attack-play-btn" class="btn btn-indigo">Play story</button>
+          <button type="button" id="attack-prev-btn" class="btn btn-outline" disabled>Previous</button>
+          <button type="button" id="attack-next-btn" class="btn btn-outline" disabled>Next step</button>
+          <button type="button" id="attack-replay-btn" class="btn btn-text" disabled>Replay</button>
+          <span id="story-progress-label" class="story-progress-label">Ready</span>
+        </div>
+
+        <div class="story-meter" aria-hidden="true">
+          <div id="story-meter-fill" class="story-meter-fill"></div>
+        </div>
+
+        <p id="attack-status" class="attack-status" role="status" aria-live="polite">
+          Press Play story to run the real differencing attacker on temporary copies of clean.duckdb.
+        </p>
+
+        <div id="story-stage" class="story-stage" aria-live="polite">
+          <div class="story-slab story-slab-indigo">
+            <p class="slab-kicker">Step 0 of 6</p>
+            <h2>Ready to run the live attack</h2>
+            <p>
+              The attacker uses only the public count API with zero direct database reads and zero
+              hardcoded patient IDs. First we run it with only under-10 suppression, then we replay
+              the same sweep against the Audit Expert auditor.
+            </p>
+          </div>
+        </div>
+
+        <ol id="story-rail" class="story-rail" aria-label="Story chapters">
+          <li class="rail-item" data-step="0"><span>1</span> Setup</li>
+          <li class="rail-item" data-step="1"><span>2</span> Count A</li>
+          <li class="rail-item" data-step="2"><span>3</span> Count B</li>
+          <li class="rail-item" data-step="3"><span>4</span> Subtract = 1</li>
+          <li class="rail-item" data-step="4"><span>5</span> Shield on</li>
+          <li class="rail-item" data-step="5"><span>6</span> Blocked</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>CohortGuard</strong> · Synthetic data only · Data credit: Coherent Data Set, MITRE, CC BY 4.0</p>
+      <a href="https://github.com/Kavya100206/cohortguard" rel="noopener noreferrer">GitHub repository</a>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

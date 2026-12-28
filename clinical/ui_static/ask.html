@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask | CohortGuard</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body data-page="ask">
+  <a href="#main-content" class="skip-link visually-hidden">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand-link">
+        <svg class="brand-mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+          <circle cx="5" cy="7" r="2.2" fill="#F7F8FC" opacity="0.72"></circle>
+          <circle cx="5" cy="14" r="2.2" fill="#F7F8FC" opacity="0.52"></circle>
+          <circle cx="5" cy="21" r="2.2" fill="#F2A93B"></circle>
+          <circle cx="11" cy="10.5" r="2.2" fill="#F7F8FC" opacity="0.65"></circle>
+          <circle cx="11" cy="17.5" r="2.2" fill="#0F9D8A"></circle>
+          <circle cx="21" cy="14" r="6" fill="#0F9D8A"></circle>
+        </svg>
+        <span class="brand-name">CohortGuard</span>
+      </a>
+      <nav aria-label="Primary" class="site-nav">
+        <a href="/">Home</a>
+        <a href="/ask" aria-current="page">Ask</a>
+        <a href="/attack">Attack</a>
+        <a href="/how-it-works">How it works</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="page-banner" aria-labelledby="ask-heading">
+      <div class="container">
+        <p class="hero-kicker">Always audited · Counts only</p>
+        <h1 id="ask-heading">Ask a cohort question</h1>
+        <p class="banner-lead">
+          Edit the highlighted parts of the sentence. Every query passes through small-cell
+          suppression (&lt; 10), complement protection, and the persistent disclosure auditor.
+        </p>
+      </div>
+    </section>
+
+    <section class="page-body">
+      <div class="container ask-grid">
+        <form id="query-form" class="prose-builder" aria-labelledby="ask-heading" novalidate>
+          <div class="clause-pills" role="group" aria-label="Include or exclude criteria">
+            <label class="pill-toggle">
+              <input type="checkbox" id="use-dx" name="use_dx" checked>
+              <span>Diagnosis</span>
+            </label>
+            <label class="pill-toggle">
+              <input type="checkbox" id="use-drug" name="use_drug" checked>
+              <span>Drug &amp; age</span>
+            </label>
+            <label class="pill-toggle">
+              <input type="checkbox" id="use-lab" name="use_lab" checked>
+              <span>Lab threshold</span>
+            </label>
+          </div>
+
+          <p class="prose-sentence">
+            <span>How many patients</span>
+            <span id="seg-dx" class="sentence-seg">
+              <span>with diagnosis</span>
+              <label for="dx-code" class="visually-hidden">Diagnosis code</label>
+              <select id="dx-code" name="dx_code" class="inline-chip">
+                <option value="44054006">Diabetes (SNOMED 44054006)</option>
+              </select>
+            </span>
+            <span id="seg-drug" class="sentence-seg">
+              <span>prescribed</span>
+              <label for="drug-name" class="visually-hidden">Drug generic name</label>
+              <select id="drug-name" name="drug_name" class="inline-chip">
+                <option value="metformin">metformin</option>
+              </select>
+              <span>aged at least</span>
+              <label for="min-age" class="visually-hidden">Minimum age in years (0 to 90)</label>
+              <input
+                type="number"
+                id="min-age"
+                name="min_age"
+                class="inline-chip inline-num"
+                inputmode="numeric"
+                min="0"
+                max="90"
+                step="1"
+                value="18"
+              >
+              <span>at first start</span>
+            </span>
+            <span id="seg-lab" class="sentence-seg">
+              <span>had</span>
+              <label for="lab-code" class="visually-hidden">Lab test</label>
+              <select id="lab-code" name="lab_code" class="inline-chip">
+                <option value="4548-4">Hemoglobin A1c (4548-4, %)</option>
+              </select>
+              <label for="lab-op" class="visually-hidden">Comparison operator</label>
+              <select id="lab-op" name="lab_op" class="inline-chip">
+                <option value=">" selected>above (&gt;)</option>
+                <option value=">=">at least (&gt;=)</option>
+                <option value="<">below (&lt;)</option>
+                <option value="<=">at most (&lt;=)</option>
+                <option value="=">equal to (=)</option>
+              </select>
+              <label for="lab-value" class="visually-hidden">Lab threshold value</label>
+              <input
+                type="number"
+                id="lab-value"
+                name="lab_value"
+                class="inline-chip inline-num"
+                inputmode="decimal"
+                step="0.1"
+                value="5.7"
+              >
+              <label id="after-wrap" class="after-inline">
+                <input type="checkbox" id="lab-after-drug" name="lab_after_drug" checked>
+                <span>on a later calendar day than first drug start</span>
+              </label>
+            </span>
+            <span>?</span>
+          </p>
+
+          <div class="form-actions">
+            <button type="submit" id="run-query-btn" class="btn btn-indigo">Run audited query</button>
+            <button type="button" id="reset-research-btn" class="btn btn-text">Reset to research question</button>
+          </div>
+          <p id="form-error" class="inline-alert" role="alert" hidden></p>
+          <p class="ask-footnote">
+            Ages above 89 are grouped as 90+. There is no option to disable auditing for queries.
+          </p>
+        </form>
+
+        <aside class="result-sticky" aria-label="Query result">
+          <div id="query-result" class="result-slab state-idle" aria-live="polite">
+            <p class="result-eyebrow">Result</p>
+            <p class="result-big">—</p>
+            <p class="result-caption">Submit the question to see the audited patient count.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>CohortGuard</strong> · Synthetic data only · Data credit: Coherent Data Set, MITRE, CC BY 4.0</p>
+      <a href="https://github.com/Kavya100206/cohortguard" rel="noopener noreferrer">GitHub repository</a>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

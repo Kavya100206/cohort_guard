@@ -36,6 +36,9 @@ MIN_CATALOG_PATIENTS = 10
 STATIC_FILES: Dict[str, Tuple[str, str]] = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/ask": ("ask.html", "text/html; charset=utf-8"),
+    "/attack": ("attack.html", "text/html; charset=utf-8"),
+    "/how-it-works": ("how.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
