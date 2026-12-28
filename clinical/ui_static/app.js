@@ -1121,7 +1121,7 @@
         audit: {
           kicker: "Stage 06 · Output gate",
           title: "Suppressed & audited safe answer",
-          desc: "The query API returns counts only. Cells under 10 and complements of 1–9 are refused. Every legal answer joins a file-locked orthonormal basis (Audit Expert) so no combination solves one patient.",
+          desc: "The query API returns counts only. Cells under 10 and complements of 1–9 are refused. Every legal answer joins a file-locked orthonormal basis (Audit Expert) so no linear combination solves one patient.",
           example: "Single patient query  ->  Refused (< 10)\nPair differencing attack  ->  Blocked by auditor",
           counts: [
             "Minimum allowed count: 10",

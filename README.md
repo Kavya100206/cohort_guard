@@ -63,7 +63,7 @@ The attacker uses only `clinical.api.query_counts` (no direct database reads, no
 python -m clinical ui --db ./out
 ```
 
-Opens a local-only stdlib web UI on `http://127.0.0.1:8765/` (`/` Home, `/ask` cohort builder, `/attack` step-by-step differencing story, `/how-it-works` pipeline flow and row accounting). Queries always run with auditing on, no patient rows are exposed, and the Attack demo runs on isolated temporary copies of `clean.duckdb`.
+Opens a local-only stdlib web UI on `http://127.0.0.1:8765/` (optional `--port`, default `8765`) with four pages: `/` (Home), `/ask` (cohort builder), `/attack` (step-by-step differencing story with side-by-side Auditor OFF vs ON panels and a live post-attack research query check), and `/how-it-works` (pipeline flow and row accounting). Queries always run with auditing on, no patient rows are exposed, and the Attack demo runs on isolated temporary copies of `clean.duckdb`.
 
 ## Demo & tests
 
