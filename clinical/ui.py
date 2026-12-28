@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import shutil
 import tempfile
+import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -25,13 +26,16 @@ import duckdb
 
 from clinical.api import get_db_metadata, query_counts
 from clinical.attack import run_differencing_attack
+from clinical.cohort import QuerySpecError, load_spec_file
 from clinical.privacy import DB_FILENAME
 
 STATIC_DIR = Path(__file__).resolve().parent / "ui_static"
+DEFAULT_RESEARCH_SPEC = Path(__file__).resolve().parent.parent / "specs" / "research_question.json"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 MAX_BODY_BYTES = 16384
 MIN_CATALOG_PATIENTS = 10
+_ATTACK_LOCK = threading.Lock()
 
 STATIC_FILES: Dict[str, Tuple[str, str]] = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -158,12 +162,22 @@ def run_attack_demo_isolated(db_dir: Path) -> Dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="cohortguard_ui_on_") as tmp_on:
         shutil.copy2(db_path, Path(tmp_on) / DB_FILENAME)
         with_auditor = run_differencing_attack(Path(tmp_on), audit_enabled=True)
+        post_attack_research: Dict[str, Any]
+        if DEFAULT_RESEARCH_SPEC.is_file():
+            try:
+                spec = load_spec_file(DEFAULT_RESEARCH_SPEC)
+                post_attack_research = query_counts(Path(tmp_on), spec, audit_enabled=True)
+            except QuerySpecError as exc:
+                post_attack_research = {"status": "refused", "reason": str(exc)}
+        else:
+            post_attack_research = {"status": "error", "reason": "Research query spec not found."}
 
     return {
         "status": "ok",
         "isolated_copies": True,
         "without_auditor": without_auditor,
         "with_auditor": with_auditor,
+        "post_attack_research_query": post_attack_research,
     }
 
 
@@ -300,7 +314,16 @@ def _make_handler(db_dir: Path, allowed_hosts: set[str]):
                         {"status": "refused", "reason": "Attack demo accepts an empty JSON object only."},
                     )
                     return
-                res = run_attack_demo_isolated(db_dir)
+                if not _ATTACK_LOCK.acquire(blocking=False):
+                    self._send_json(
+                        HTTPStatus.TOO_MANY_REQUESTS,
+                        {"status": "refused", "reason": "An attack demo is already running. Please wait and try again."},
+                    )
+                    return
+                try:
+                    res = run_attack_demo_isolated(db_dir)
+                finally:
+                    _ATTACK_LOCK.release()
                 code = HTTPStatus.OK if res.get("status") == "ok" else HTTPStatus.INTERNAL_SERVER_ERROR
                 self._send_json(code, res)
                 return

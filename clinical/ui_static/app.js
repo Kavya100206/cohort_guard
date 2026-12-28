@@ -585,11 +585,100 @@
     const progressLabel = document.getElementById("story-progress-label");
     const meterFill = document.getElementById("story-meter-fill");
     const stageEl = document.getElementById("story-stage");
+    const compareOffEl = document.getElementById("compare-off");
+    const compareOnEl = document.getElementById("compare-on");
+    const postBarEl = document.getElementById("post-attack-check");
+    const postValEl = document.getElementById("post-attack-result");
     const railItems = Array.from(document.querySelectorAll("#story-rail .rail-item"));
 
     let beats = [];
     let currentIndex = -1;
     let timerId = null;
+    let attackInFlight = false;
+
+    function renderComparePanel(panel, className, kicker, heading, bigText, detailText) {
+      if (!panel) return;
+      panel.className = "compare-panel " + className;
+      clearNode(panel);
+      panel.appendChild(makeEl("p", "compare-kicker", kicker));
+      const h2 = makeEl("h2", "", heading);
+      h2.id = panel.id + "-heading";
+      panel.appendChild(h2);
+      panel.appendChild(makeEl("p", "compare-big", bigText));
+      panel.appendChild(makeEl("p", "compare-detail", detailText));
+    }
+
+    function renderComparison(data) {
+      const off = data.without_auditor || {};
+      const on = data.with_auditor || {};
+      const post = data.post_attack_research_query || {};
+
+      if (off.status === "leaked") {
+        const base = off.base_counts || [];
+        const diffText = base.length === 2 ? String(base[0] - base[1]) : "?";
+        renderComparePanel(
+          compareOffEl,
+          "compare-off",
+          "Auditor OFF (demo copy only)",
+          diffText + " patient isolated",
+          base.length === 2 ? base[0] + " − " + base[1] + " = " + diffText : "Exposed",
+          "Diagnosis " +
+            off.target_diagnosis_code +
+            " learned: " +
+            String(off.isolated_patient_has_diagnosis).toUpperCase() +
+            " in " +
+            formatNumber(off.queries_sent) +
+            " legal queries."
+        );
+      } else {
+        renderComparePanel(
+          compareOffEl,
+          "compare-idle",
+          "Auditor OFF (demo copy only)",
+          "Status: " + (off.status || "unknown"),
+          formatNumber(off.queries_sent || 0) + " queries",
+          off.reason || "No differencing pair found in this sweep."
+        );
+      }
+
+      if (on.status === "blocked") {
+        renderComparePanel(
+          compareOnEl,
+          "compare-on",
+          "Auditor ON (demo copy only)",
+          "Blocked — no patient isolated",
+          "Query #" + formatNumber(on.queries_sent || 0),
+          "Auditor refusals: " +
+            formatNumber(on.auditor_refusals || 0) +
+            " · Suppressed (< 10): " +
+            formatNumber(on.suppressed_refusals || 0) +
+            ". " +
+            (on.reason || "")
+        );
+      } else {
+        renderComparePanel(
+          compareOnEl,
+          "compare-off",
+          "Auditor ON (demo copy only)",
+          "Status: " + (on.status || "unknown"),
+          formatNumber(on.queries_sent || 0) + " queries",
+          on.reason || "Guarded attack did not report a block."
+        );
+      }
+
+      if (postBarEl && postValEl) {
+        postBarEl.classList.remove("is-ok", "is-refused");
+        if (post.status === "ok" && typeof post.count === "number") {
+          postBarEl.classList.add("is-ok");
+          postValEl.textContent =
+            "Allowed — " + formatNumber(post.count) + " patients (live audited query after attack)";
+        } else {
+          postBarEl.classList.add("is-refused");
+          postValEl.textContent =
+            "Refused/error — " + (post.reason || "Research query could not be answered.");
+        }
+      }
+    }
 
     function stopAutoplay() {
       if (timerId !== null) {
@@ -765,6 +854,7 @@
     }
 
     playBtn.addEventListener("click", async function () {
+      if (attackInFlight) return;
       stopAutoplay();
       if (beats.length > 0 && currentIndex < beats.length - 1) {
         startAutoplayFrom(currentIndex + 1);
@@ -775,9 +865,33 @@
         return;
       }
 
+      attackInFlight = true;
       playBtn.disabled = true;
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      replayBtn.disabled = true;
       statusEl.textContent = "Running real differencing attacker against two temporary copies…";
       progressLabel.textContent = "Running…";
+      renderComparePanel(
+        compareOffEl,
+        "compare-idle",
+        "Auditor OFF (demo copy only)",
+        "Running sweep…",
+        "…",
+        "Sending public count queries with suppression only."
+      );
+      renderComparePanel(
+        compareOnEl,
+        "compare-idle",
+        "Auditor ON (demo copy only)",
+        "Running guarded sweep…",
+        "…",
+        "Replaying against Audit Expert on a separate temporary copy."
+      );
+      if (postBarEl && postValEl) {
+        postBarEl.classList.remove("is-ok", "is-refused");
+        postValEl.textContent = "Checking research question after the guarded attack completes…";
+      }
       try {
         const resp = await fetch("/api/attack", {
           method: "POST",
@@ -788,15 +902,57 @@
         if (data.status !== "ok") {
           statusEl.textContent = data.reason || "Attack demo failed.";
           progressLabel.textContent = "Error";
+          renderComparePanel(
+            compareOffEl,
+            "compare-off",
+            "Auditor OFF (demo copy only)",
+            "Could not run",
+            "Error",
+            data.reason || "Attack demo failed."
+          );
+          renderComparePanel(
+            compareOnEl,
+            "compare-off",
+            "Auditor ON (demo copy only)",
+            "Could not run",
+            "Error",
+            data.reason || "Attack demo failed."
+          );
+          if (postBarEl && postValEl) {
+            postBarEl.classList.add("is-refused");
+            postValEl.textContent = data.reason || "Post-attack check did not run.";
+          }
           return;
         }
+        renderComparison(data);
         beats = buildBeats(data);
         statusEl.textContent = "Done on isolated temporary copies. Your real audit history is unchanged.";
         startAutoplayFrom(0);
       } catch (_err) {
         statusEl.textContent = "Could not reach the local CohortGuard server.";
         progressLabel.textContent = "Error";
+        renderComparePanel(
+          compareOffEl,
+          "compare-off",
+          "Auditor OFF (demo copy only)",
+          "Connection error",
+          "Error",
+          "Could not reach the local CohortGuard server."
+        );
+        renderComparePanel(
+          compareOnEl,
+          "compare-off",
+          "Auditor ON (demo copy only)",
+          "Connection error",
+          "Error",
+          "Could not reach the local CohortGuard server."
+        );
+        if (postBarEl && postValEl) {
+          postBarEl.classList.add("is-refused");
+          postValEl.textContent = "Could not reach the local CohortGuard server.";
+        }
       } finally {
+        attackInFlight = false;
         playBtn.disabled = false;
       }
     });

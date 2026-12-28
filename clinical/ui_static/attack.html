@@ -61,6 +61,27 @@
           Press Play story to run the real differencing attacker on temporary copies of clean.duckdb.
         </p>
 
+        <div id="attack-compare" class="compare-grid" aria-label="Side-by-side auditor comparison">
+          <section id="compare-off" class="compare-panel compare-idle" aria-labelledby="compare-off-heading">
+            <p class="compare-kicker">Auditor OFF (demo copy only)</p>
+            <h2 id="compare-off-heading">Under-10 suppression alone</h2>
+            <p class="compare-big">—</p>
+            <p class="compare-detail">Waiting to run the public-API threshold sweep.</p>
+          </section>
+
+          <section id="compare-on" class="compare-panel compare-idle" aria-labelledby="compare-on-heading">
+            <p class="compare-kicker">Auditor ON (demo copy only)</p>
+            <h2 id="compare-on-heading">Audit Expert query auditor</h2>
+            <p class="compare-big">—</p>
+            <p class="compare-detail">Waiting to replay the same sweep against the guarded copy.</p>
+          </section>
+        </div>
+
+        <div id="post-attack-check" class="post-check-bar" aria-live="polite">
+          <p class="post-check-label">Post-attack research query (same guarded temporary copy)</p>
+          <p id="post-attack-result" class="post-check-value">Press Play story to verify the research question after the attack run.</p>
+        </div>
+
         <div id="story-stage" class="story-stage" aria-live="polite">
           <div class="story-slab story-slab-indigo">
             <p class="slab-kicker">Step 0 of 6</p>

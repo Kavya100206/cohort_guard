@@ -766,10 +766,123 @@ code {
 }
 
 .attack-status {
-  margin: 0 0 1.5rem;
+  margin: 0 0 1.25rem;
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--brown-muted);
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-block-end: 1rem;
+}
+
+.compare-panel {
+  min-inline-size: 0;
+  padding: 1.5rem 1.75rem;
+  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  box-shadow: 0 10px 26px color-mix(in oklab, var(--brown) 6%, transparent);
+}
+
+.compare-idle {
+  background-color: var(--white);
+  color: var(--brown);
+  border: 1px solid var(--rule);
+  border-block-start: 5px solid var(--olive);
+}
+
+.compare-off {
+  background-color: var(--pink);
+  color: var(--brown);
+  border: 1px solid color-mix(in oklab, var(--brown) 10%, var(--pink));
+}
+
+.compare-on {
+  background-color: var(--sage);
+  color: var(--brown);
+  border: 1px solid color-mix(in oklab, var(--brown) 10%, var(--sage));
+}
+
+.compare-kicker {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--olive);
+}
+
+.compare-off .compare-kicker,
+.compare-on .compare-kicker {
+  color: var(--brown);
+}
+
+.compare-panel h2 {
+  margin: 0;
+  font-size: 1.28rem;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.compare-big {
+  margin: 0.25rem 0 0;
+  font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-detail {
+  margin: 0.15rem 0 0;
+  font-size: 0.96rem;
+  line-height: 1.45;
+}
+
+.post-check-bar {
+  background-color: var(--white);
+  color: var(--brown);
+  border: 1px solid var(--rule);
+  border-inline-start: 5px solid var(--olive);
+  border-radius: 12px;
+  padding: 0.95rem 1.25rem;
+  margin-block-end: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1.25rem;
+}
+
+.post-check-bar.is-ok {
+  border-inline-start-color: var(--sage);
+}
+
+.post-check-bar.is-refused {
+  border-inline-start-color: var(--pink);
+  background-color: var(--pink-soft);
+}
+
+.post-check-label {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--olive);
+}
+
+.post-check-value {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--brown);
+  font-variant-numeric: tabular-nums;
 }
 
 .story-stage {
@@ -1248,7 +1361,8 @@ code {
 /* Narrow screens */
 @media (max-width: 960px) {
   .hero-grid,
-  .ask-grid {
+  .ask-grid,
+  .compare-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

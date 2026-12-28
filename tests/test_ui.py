@@ -9,6 +9,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from clinical.audit import AUDIT_STATE_FILENAME
 from clinical.cli import build_parser
@@ -249,8 +250,53 @@ class TestUIServer(unittest.TestCase):
         self.assertTrue(data["isolated_copies"])
         self.assertEqual(data["without_auditor"]["status"], "leaked")
         self.assertEqual(data["with_auditor"]["status"], "blocked")
+        self.assertEqual(data["post_attack_research_query"], {"status": "ok", "count": 18})
         # Real audit history MUST remain untouched!
         self.assertFalse(audit_path.exists())
+
+    def test_attack_page_has_both_side_by_side_panels_and_post_check(self) -> None:
+        status, _, body = self._req("GET", "/attack")
+        self.assertEqual(status, 200)
+        self.assertIn(b'id="attack-compare"', body)
+        self.assertIn(b'id="compare-off"', body)
+        self.assertIn(b'id="compare-on"', body)
+        self.assertIn(b'id="post-attack-result"', body)
+        self.assertIn(b'id="story-stage"', body)
+
+    def test_post_attack_result_is_live_and_temp_dirs_are_cleaned_up(self) -> None:
+        before_tmp = set(Path(tempfile.gettempdir()).glob("cohortguard_ui_*"))
+        fake_res = {"status": "refused", "reason": "Simulated refusal."}
+        with mock.patch("clinical.ui.query_counts", return_value=fake_res) as mocked_qc:
+            st, _, raw = self._req(
+                "POST",
+                "/api/attack",
+                body=b"{}",
+                headers={"Content-Type": "application/json"},
+            )
+        self.assertEqual(st, 200)
+        data = json.loads(raw)
+        self.assertEqual(data["post_attack_research_query"], fake_res)
+        self.assertTrue(mocked_qc.called)
+        self.assertTrue(mocked_qc.call_args.kwargs.get("audit_enabled"))
+        after_tmp = set(Path(tempfile.gettempdir()).glob("cohortguard_ui_*"))
+        self.assertEqual(after_tmp - before_tmp, set())
+        self.assertFalse((self.out_dir / AUDIT_STATE_FILENAME).exists())
+
+    def test_attack_endpoint_blocks_concurrent_double_run(self) -> None:
+        from clinical import ui as ui_mod
+
+        self.assertTrue(ui_mod._ATTACK_LOCK.acquire(blocking=False))
+        try:
+            st, _, raw = self._req(
+                "POST",
+                "/api/attack",
+                body=b"{}",
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(st, 429)
+            self.assertEqual(json.loads(raw)["status"], "refused")
+        finally:
+            ui_mod._ATTACK_LOCK.release()
 
 
 if __name__ == "__main__":
