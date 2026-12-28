@@ -119,10 +119,16 @@ class TestUIServer(unittest.TestCase):
             self.assertIn("default-src 'none'", hdrs.get("Content-Security-Policy", ""))
             self.assertEqual(hdrs.get("X-Content-Type-Options"), "nosniff")
             self.assertEqual(hdrs.get("X-Frame-Options"), "DENY")
+            self.assertIn(b"Data credit: Coherent Data Set, MITRE, CC BY 4.0", body)
+            self.assertNotIn(b"github.com", body.lower())
+            self.assertNotIn(b"GitHub repository", body)
         for asset in ("/styles.css", "/app.js"):
             st, _, abody = self._req("GET", asset)
             self.assertEqual(st, 200)
             self.assertGreater(len(abody), 100)
+            low = abody.lower()
+            for old_hex in (b"#1e1b4b", b"#f7f8fc", b"#0f9d8a", b"#f2a93b"):
+                self.assertNotIn(old_hex, low)
 
     def test_host_header_and_cross_site_rejected(self) -> None:
         status, _, _ = self._req("GET", "/api/info", headers={"Host": "evil.example"})

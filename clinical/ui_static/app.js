@@ -29,13 +29,13 @@
 
     const path = document.createElementNS(NS, "path");
     path.setAttribute("d", "M32 6 L54 14 V31 C54 44.5 44.5 53.5 32 58 C19.5 53.5 10 44.5 10 31 V14 Z");
-    path.setAttribute("fill", onTeal ? "#1E1B4B" : "#0F9D8A");
+    path.setAttribute("fill", onTeal ? "#2F3128" : "#A9B89A");
     svg.appendChild(path);
 
     const check = document.createElementNS(NS, "path");
     check.setAttribute("d", "M22 32 L29 39 L43 24");
     check.setAttribute("fill", "none");
-    check.setAttribute("stroke", onTeal ? "#0F9D8A" : "#1E1B4B");
+    check.setAttribute("stroke", onTeal ? "#A9B89A" : "#2F3128");
     check.setAttribute("stroke-width", "5");
     check.setAttribute("stroke-linecap", "square");
     svg.appendChild(check);

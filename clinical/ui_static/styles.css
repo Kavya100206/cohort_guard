@@ -1,15 +1,16 @@
 :root {
-  --indigo: #1E1B4B;
-  --paper: #F7F8FC;
-  --teal: #0F9D8A;
-  --amber: #F2A93B;
+  --olive: #5F6B47;
+  --brown: #2F3128;
+  --paper: #F3EDE2;
+  --sage: #A9B89A;
+  --pink: #D9A7A7;
 
-  --indigo-soft: color-mix(in oklab, var(--indigo) 10%, var(--paper));
-  --indigo-mid: color-mix(in oklab, var(--indigo) 72%, var(--paper));
-  --rule: color-mix(in oklab, var(--indigo) 18%, var(--paper));
-  --rule-strong: color-mix(in oklab, var(--indigo) 38%, var(--paper));
-  --amber-soft: color-mix(in oklab, var(--amber) 24%, var(--paper));
-  --teal-soft: color-mix(in oklab, var(--teal) 18%, var(--paper));
+  --olive-soft: color-mix(in oklab, var(--olive) 12%, var(--paper));
+  --brown-muted: color-mix(in oklab, var(--brown) 82%, var(--paper));
+  --rule: color-mix(in oklab, var(--brown) 20%, var(--paper));
+  --rule-strong: color-mix(in oklab, var(--brown) 38%, var(--paper));
+  --pink-soft: color-mix(in oklab, var(--pink) 30%, var(--paper));
+  --sage-soft: color-mix(in oklab, var(--sage) 30%, var(--paper));
 
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -38,7 +39,7 @@ body {
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.55;
-  color: var(--indigo);
+  color: var(--brown);
   background-color: var(--paper);
   max-inline-size: 100%;
   overflow-x: clip;
@@ -66,8 +67,8 @@ main {
   inset-inline-start: 0.75rem;
   z-index: 50;
   padding: 0.65rem 1rem;
-  background: var(--amber);
-  color: var(--indigo);
+  background: var(--pink);
+  color: var(--brown);
   font-weight: 700;
   text-decoration: none;
 }
@@ -80,8 +81,12 @@ main {
 }
 
 :where(a, button, input, select, .table-wrapper):focus-visible {
-  outline: 3px solid var(--amber);
+  outline: 3px solid var(--brown);
   outline-offset: 2px;
+}
+
+:is(.site-header, .hero-band, .page-banner, .site-footer, .dialog-header) :where(a, button):focus-visible {
+  outline-color: var(--pink);
 }
 
 code {
@@ -91,9 +96,9 @@ code {
 
 /* Shared header */
 .site-header {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
-  border-block-end: 1px solid color-mix(in oklab, var(--paper) 16%, var(--indigo));
+  border-block-end: 1px solid color-mix(in oklab, var(--paper) 22%, var(--olive));
 }
 
 .header-inner {
@@ -126,7 +131,7 @@ code {
 }
 
 .site-nav a {
-  color: color-mix(in oklab, var(--paper) 88%, var(--indigo));
+  color: var(--paper);
   text-decoration: none;
   font-size: 0.95rem;
   font-weight: 600;
@@ -136,12 +141,12 @@ code {
 
 .site-nav a:hover {
   color: var(--paper);
-  border-block-end-color: color-mix(in oklab, var(--paper) 50%, var(--indigo));
+  border-block-end-color: color-mix(in oklab, var(--paper) 60%, var(--olive));
 }
 
 .site-nav a[aria-current="page"] {
   color: var(--paper);
-  border-block-end-color: var(--amber);
+  border-block-end-color: var(--pink);
 }
 
 /* Shared buttons */
@@ -166,54 +171,55 @@ code {
 }
 
 .btn-teal {
-  background-color: var(--teal);
-  color: var(--indigo);
-  border-color: var(--teal);
+  background-color: var(--sage);
+  color: var(--brown);
+  border-color: var(--sage);
 }
 
 .btn-teal:hover:not(:disabled) {
   background-color: var(--paper);
-  color: var(--indigo);
+  color: var(--brown);
   border-color: var(--paper);
 }
 
 .btn-amber-outline {
   background-color: transparent;
   color: var(--paper);
-  border-color: var(--amber);
+  border-color: var(--pink);
 }
 
 .btn-amber-outline:hover:not(:disabled) {
-  background-color: var(--amber);
-  color: var(--indigo);
+  background-color: var(--pink);
+  color: var(--brown);
+  border-color: var(--pink);
 }
 
 .btn-indigo {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
-  border-color: var(--indigo);
+  border-color: var(--olive);
 }
 
 .btn-indigo:hover:not(:disabled) {
-  background-color: var(--teal);
-  color: var(--indigo);
-  border-color: var(--teal);
+  background-color: var(--brown);
+  color: var(--paper);
+  border-color: var(--brown);
 }
 
 .btn-outline {
   background-color: var(--paper);
-  color: var(--indigo);
-  border-color: var(--indigo);
+  color: var(--brown);
+  border-color: var(--olive);
 }
 
 .btn-outline:hover:not(:disabled) {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
 }
 
 .btn-text {
   background: transparent;
-  color: var(--indigo);
+  color: var(--brown);
   padding-inline: 0.25rem;
   border: 0;
   border-block-end: 2px solid var(--rule-strong);
@@ -228,18 +234,19 @@ code {
   padding: 0.35rem 0.9rem;
   background: transparent;
   color: var(--paper);
-  border: 1px solid color-mix(in oklab, var(--paper) 45%, var(--indigo));
+  border: 1px solid color-mix(in oklab, var(--paper) 60%, var(--olive));
   cursor: pointer;
 }
 
 .btn-subtle-light:hover {
-  border-color: var(--amber);
-  color: var(--amber);
+  background-color: var(--paper);
+  border-color: var(--paper);
+  color: var(--brown);
 }
 
 /* Home hero */
 .hero-band {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
   padding-block: clamp(3rem, 7vw, 5.5rem);
 }
@@ -257,11 +264,11 @@ code {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--teal);
+  color: var(--paper);
 }
 
 .kicker-amber {
-  color: var(--amber);
+  color: var(--paper);
 }
 
 .hero-band h1 {
@@ -278,7 +285,7 @@ code {
   max-inline-size: 34rem;
   font-size: 1.15rem;
   line-height: 1.55;
-  color: color-mix(in oklab, var(--paper) 86%, var(--indigo));
+  color: var(--paper);
 }
 
 .hero-actions {
@@ -291,7 +298,7 @@ code {
 .hero-meta {
   margin: 1.25rem 0 0;
   font-size: 0.9rem;
-  color: color-mix(in oklab, var(--paper) 74%, var(--indigo));
+  color: var(--paper);
 }
 
 .hero-visual {
@@ -393,17 +400,17 @@ code {
 }
 
 .block-teal {
-  background-color: var(--teal);
-  color: var(--indigo);
+  background-color: var(--sage);
+  color: var(--brown);
 }
 
 .block-amber {
-  background-color: var(--amber);
-  color: var(--indigo);
+  background-color: var(--pink);
+  color: var(--brown);
 }
 
 .block-indigo {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
 }
 
@@ -438,21 +445,21 @@ code {
 .block-link {
   margin-block-start: auto;
   padding-block-start: 0.75rem;
-  color: var(--indigo);
+  color: var(--brown);
   font-weight: 800;
   text-decoration: none;
-  border-block-end: 2px solid var(--indigo);
+  border-block-end: 2px solid var(--brown);
   align-self: flex-start;
 }
 
 .block-link-light {
   color: var(--paper);
-  border-block-end-color: var(--amber);
+  border-block-end-color: var(--pink);
 }
 
 /* Shared subpage banner */
 .page-banner {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
   padding-block: clamp(2.25rem, 5vw, 3.5rem);
 }
@@ -470,7 +477,7 @@ code {
   margin: 0.9rem 0 0;
   max-inline-size: 46rem;
   font-size: 1.08rem;
-  color: color-mix(in oklab, var(--paper) 86%, var(--indigo));
+  color: var(--paper);
 }
 
 .page-body {
@@ -501,8 +508,8 @@ code {
   align-items: center;
   gap: 0.45rem;
   padding: 0.5rem 0.9rem;
-  background-color: var(--indigo-soft);
-  color: var(--indigo);
+  background-color: var(--olive-soft);
+  color: var(--brown);
   font-size: 0.92rem;
   font-weight: 700;
   cursor: pointer;
@@ -511,14 +518,14 @@ code {
 .pill-toggle input {
   inline-size: 1rem;
   block-size: 1rem;
-  accent-color: var(--indigo);
+  accent-color: var(--olive);
 }
 
 .prose-sentence {
   margin: 0;
   font-size: clamp(1.25rem, 2.3vw, 1.6rem);
   line-height: 2.25;
-  color: var(--indigo);
+  color: var(--brown);
   font-weight: 500;
 }
 
@@ -534,10 +541,10 @@ code {
   font: inherit;
   font-size: max(1rem, 0.88em);
   font-weight: 700;
-  color: var(--indigo);
-  background-color: var(--amber-soft);
+  color: var(--brown);
+  background-color: var(--pink-soft);
   border: 0;
-  border-block-end: 3px solid var(--indigo);
+  border-block-end: 3px solid var(--olive);
   padding: 0.25rem 0.6rem;
   margin: 0.1rem 0.2rem 0.1rem 0;
   min-block-size: 42px;
@@ -553,7 +560,7 @@ code {
 }
 
 .inline-chip:focus-visible {
-  background-color: var(--amber);
+  background-color: var(--pink);
 }
 
 .inline-num {
@@ -570,8 +577,8 @@ code {
   padding: 0.15rem 0.6rem;
   font-size: 0.95rem;
   font-weight: 600;
-  background-color: var(--teal-soft);
-  color: var(--indigo);
+  background-color: var(--sage-soft);
+  color: var(--brown);
   cursor: pointer;
   vertical-align: middle;
   line-height: 1.35;
@@ -580,7 +587,7 @@ code {
 .after-inline input {
   inline-size: 1rem;
   block-size: 1rem;
-  accent-color: var(--indigo);
+  accent-color: var(--olive);
   flex: 0 0 auto;
 }
 
@@ -595,15 +602,15 @@ code {
 .inline-alert {
   margin: 1rem 0 0;
   padding: 0.9rem 1.1rem;
-  background-color: var(--amber);
-  color: var(--indigo);
+  background-color: var(--pink);
+  color: var(--brown);
   font-weight: 700;
 }
 
 .ask-footnote {
   margin: 1.5rem 0 0;
   font-size: 0.92rem;
-  color: var(--indigo-mid);
+  color: var(--brown-muted);
 }
 
 .result-sticky {
@@ -620,23 +627,23 @@ code {
 }
 
 .state-idle {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
 }
 
 .state-loading {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
 }
 
 .state-allowed {
-  background-color: var(--teal);
-  color: var(--indigo);
+  background-color: var(--sage);
+  color: var(--brown);
 }
 
 .state-refused {
-  background-color: var(--amber);
-  color: var(--indigo);
+  background-color: var(--pink);
+  color: var(--brown);
 }
 
 .result-eyebrow {
@@ -688,32 +695,32 @@ code {
   font-family: var(--font-mono);
   font-size: 0.95rem;
   font-weight: 700;
-  color: var(--indigo);
+  color: var(--brown);
 }
 
 .story-meter {
   inline-size: 100%;
   block-size: 8px;
-  background-color: var(--indigo-soft);
+  background-color: var(--olive-soft);
   margin-block-end: 1rem;
 }
 
 .story-meter-fill {
   inline-size: 0%;
   block-size: 100%;
-  background-color: var(--teal);
+  background-color: var(--sage);
   transition: inline-size 260ms ease, background-color 260ms ease;
 }
 
 .story-meter-fill.is-danger {
-  background-color: var(--amber);
+  background-color: var(--pink);
 }
 
 .attack-status {
   margin: 0 0 1.5rem;
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--indigo-mid);
+  color: var(--brown-muted);
 }
 
 .story-stage {
@@ -747,23 +754,23 @@ code {
 }
 
 .story-slab-indigo {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
 }
 
 .story-slab-paper {
-  background-color: var(--indigo-soft);
-  color: var(--indigo);
+  background-color: var(--olive-soft);
+  color: var(--brown);
 }
 
 .story-slab-amber {
-  background-color: var(--amber);
-  color: var(--indigo);
+  background-color: var(--pink);
+  color: var(--brown);
 }
 
 .story-slab-teal {
-  background-color: var(--teal);
-  color: var(--indigo);
+  background-color: var(--sage);
+  color: var(--brown);
 }
 
 .slab-kicker {
@@ -836,8 +843,8 @@ code {
   align-items: center;
   gap: 0.5rem;
   padding: 0.65rem 0.75rem;
-  background-color: var(--indigo-soft);
-  color: var(--indigo);
+  background-color: var(--olive-soft);
+  color: var(--brown);
   font-size: 0.88rem;
   font-weight: 700;
 }
@@ -847,18 +854,18 @@ code {
 }
 
 .rail-item.is-active {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
 }
 
 .rail-item.is-danger {
-  background-color: var(--amber);
-  color: var(--indigo);
+  background-color: var(--pink);
+  color: var(--brown);
 }
 
 .rail-item.is-safe {
-  background-color: var(--teal);
-  color: var(--indigo);
+  background-color: var(--sage);
+  color: var(--brown);
 }
 
 /* How it works flow */
@@ -886,23 +893,23 @@ code {
 }
 
 .flow-node:hover {
-  border-color: var(--indigo);
+  border-color: var(--brown);
   transform: translateY(-2px);
 }
 
 .flow-indigo {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
 }
 
 .flow-amber {
-  background-color: var(--amber);
-  color: var(--indigo);
+  background-color: var(--pink);
+  color: var(--brown);
 }
 
 .flow-teal {
-  background-color: var(--teal);
-  color: var(--indigo);
+  background-color: var(--sage);
+  color: var(--brown);
 }
 
 .flow-num {
@@ -928,7 +935,7 @@ code {
   align-items: center;
   font-size: 1rem;
   font-weight: 800;
-  color: var(--indigo);
+  color: var(--brown);
 }
 
 /* Native modal dialog */
@@ -937,8 +944,8 @@ code {
   padding: 0;
   border: 0;
   background-color: var(--paper);
-  color: var(--indigo);
-  box-shadow: 0 24px 64px color-mix(in oklab, var(--indigo) 32%, transparent);
+  color: var(--brown);
+  box-shadow: 0 24px 64px color-mix(in oklab, var(--brown) 28%, transparent);
 }
 
 .stage-dialog:modal {
@@ -946,7 +953,7 @@ code {
 }
 
 .stage-dialog::backdrop {
-  background-color: color-mix(in oklab, var(--indigo) 72%, transparent);
+  background-color: color-mix(in oklab, var(--brown) 62%, transparent);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -957,7 +964,7 @@ code {
   justify-content: space-between;
   gap: 1rem;
   padding: 1.5rem 1.75rem;
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
 }
 
@@ -974,10 +981,15 @@ code {
   font-weight: 700;
   min-block-size: 40px;
   padding: 0.45rem 0.95rem;
-  background-color: var(--amber);
-  color: var(--indigo);
+  background-color: var(--pink);
+  color: var(--brown);
   border: 0;
   cursor: pointer;
+}
+
+.btn-dialog-close:hover {
+  background-color: var(--paper);
+  color: var(--brown);
 }
 
 .dialog-body {
@@ -994,14 +1006,14 @@ code {
 
 .dialog-example {
   padding: 1rem 1.2rem;
-  background-color: var(--amber-soft);
-  color: var(--indigo);
+  background-color: var(--pink-soft);
+  color: var(--brown);
 }
 
 .dialog-counts {
   padding: 1rem 1.2rem;
-  background-color: var(--teal-soft);
-  color: var(--indigo);
+  background-color: var(--sage-soft);
+  color: var(--brown);
 }
 
 .dialog-subhead {
@@ -1043,7 +1055,7 @@ code {
   text-align: left;
   font-size: 0.95rem;
   font-weight: 800;
-  color: var(--indigo);
+  color: var(--brown);
   padding-block-end: 0.75rem;
 }
 
@@ -1054,7 +1066,7 @@ code {
   font-size: 0.82rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
   padding: 0.75rem 0.9rem;
 }
@@ -1109,7 +1121,7 @@ code {
 
 /* Shared footer */
 .site-footer {
-  background-color: var(--indigo);
+  background-color: var(--olive);
   color: var(--paper);
   padding-block: 1.75rem;
   font-size: 0.92rem;
@@ -1125,11 +1137,11 @@ code {
 
 .footer-inner p {
   margin: 0;
-  color: color-mix(in oklab, var(--paper) 88%, var(--indigo));
+  color: var(--paper);
 }
 
 .site-footer a {
-  color: var(--amber);
+  color: var(--paper);
   font-weight: 700;
 }
 
