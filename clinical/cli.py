@@ -67,6 +67,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run the attack with the query auditor on or off.",
     )
 
+    ui_p = sub.add_parser(
+        "ui",
+        help="Start the local-only CohortGuard web UI (bound to 127.0.0.1).",
+    )
+    ui_p.add_argument("--db", required=True, help="Path to output directory containing clean.duckdb.")
+    ui_p.add_argument(
+        "--port",
+        type=int,
+        default=8765,
+        help="Loopback port to listen on (default: 8765).",
+    )
+
     return parser
 
 
@@ -154,6 +166,16 @@ def _cmd_attack(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_ui(args: argparse.Namespace) -> int:
+    from clinical.ui import serve_ui
+
+    try:
+        return serve_ui(Path(args.db), port=args.port)
+    except FileNotFoundError as exc:
+        print(json.dumps({"status": "error", "reason": str(exc)}), file=sys.stderr)
+        return 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -163,4 +185,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_query(args)
     if args.command == "attack":
         return _cmd_attack(args)
+    if args.command == "ui":
+        return _cmd_ui(args)
     return 2

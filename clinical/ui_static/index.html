@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CohortGuard — Private Clinical Cohort Counts</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-name">CohortGuard</span>
+        <p class="brand-tagline">Counts patients without exposing any one of them.</p>
+      </div>
+      <nav aria-label="Primary" class="site-nav">
+        <a href="#ask">Ask</a>
+        <a href="#attack">Attack</a>
+        <a href="#how-it-works">How it works</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="container">
+    <section id="ask" class="band" aria-labelledby="ask-heading">
+      <div class="section-intro">
+        <h1 id="ask-heading">Ask a cohort question</h1>
+        <p class="lead">
+          Build a count query in plain words. Every answer is checked by small-cell suppression
+          and the persistent disclosure auditor.
+        </p>
+      </div>
+
+      <div class="ask-layout">
+        <form id="query-form" class="sentence-form" aria-labelledby="ask-heading" novalidate>
+          <fieldset class="clause-group">
+            <legend class="visually-hidden">Cohort criteria</legend>
+
+            <div class="clause">
+              <div class="clause-toggle">
+                <input type="checkbox" id="use-dx" name="use_dx" checked>
+                <label for="use-dx">Patients with diagnosis</label>
+              </div>
+              <div class="clause-controls">
+                <label for="dx-code" class="visually-hidden">Diagnosis code</label>
+                <select id="dx-code" name="dx_code">
+                  <option value="44054006">Diabetes (SNOMED 44054006)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="clause">
+              <div class="clause-toggle">
+                <input type="checkbox" id="use-drug" name="use_drug" checked>
+                <label for="use-drug">Prescribed drug</label>
+              </div>
+              <div class="clause-controls clause-inline">
+                <label for="drug-name" class="visually-hidden">Drug generic name</label>
+                <select id="drug-name" name="drug_name">
+                  <option value="metformin">metformin</option>
+                </select>
+                <label for="min-age" class="inline-label">aged at least</label>
+                <input
+                  type="number"
+                  id="min-age"
+                  name="min_age"
+                  inputmode="numeric"
+                  min="0"
+                  max="90"
+                  step="1"
+                  value="18"
+                  aria-describedby="age-hint"
+                >
+                <span id="age-hint" class="inline-suffix">years at first start (max 90)</span>
+              </div>
+            </div>
+
+            <div class="clause">
+              <div class="clause-toggle">
+                <input type="checkbox" id="use-lab" name="use_lab" checked>
+                <label for="use-lab">With lab result</label>
+              </div>
+              <div class="clause-controls clause-lab">
+                <div class="lab-row">
+                  <label for="lab-code" class="visually-hidden">Lab test</label>
+                  <select id="lab-code" name="lab_code">
+                    <option value="4548-4">Hemoglobin A1c (4548-4, %)</option>
+                  </select>
+                  <label for="lab-op" class="visually-hidden">Comparison</label>
+                  <select id="lab-op" name="lab_op">
+                    <option value=">" selected>above (&gt;)</option>
+                    <option value=">=">at least (&gt;=)</option>
+                    <option value="<">below (&lt;)</option>
+                    <option value="<=">at most (&lt;=)</option>
+                    <option value="=">equal to (=)</option>
+                  </select>
+                  <label for="lab-value" class="visually-hidden">Lab threshold</label>
+                  <input
+                    type="number"
+                    id="lab-value"
+                    name="lab_value"
+                    inputmode="decimal"
+                    step="0.1"
+                    value="5.7"
+                  >
+                </div>
+                <div class="after-row">
+                  <input type="checkbox" id="lab-after-drug" name="lab_after_drug" checked>
+                  <label for="lab-after-drug">taken on a strictly later calendar day than first drug start</label>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="form-actions">
+            <button type="submit" id="run-query-btn" class="btn-primary">Run audited query</button>
+            <button type="button" id="reset-research-btn" class="btn-link">Reset to research question</button>
+          </div>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+        </form>
+
+        <div id="query-result" class="result-panel" aria-live="polite">
+          <p class="result-eyebrow">Result</p>
+          <p class="result-placeholder">Submit a question to see the audited patient count.</p>
+        </div>
+      </div>
+
+      <p class="policy-note">
+        Auditing is always on for queries. Counts below 10, near-complete complements, and any
+        answer that would isolate one patient in combination with prior answers are refused.
+      </p>
+    </section>
+
+    <section id="attack" class="band band-attack" aria-labelledby="attack-heading">
+      <div class="section-intro">
+        <p class="section-kicker">Why suppression alone fails</p>
+        <h2 id="attack-heading">Attack demo: subtract two legal answers</h2>
+        <p class="lead">
+          Hiding counts under 10 still lets an attacker subtract two allowed lab thresholds to
+          isolate a single patient. Run the real differencing attacker against this dataset with
+          and without the linear-algebra auditor.
+        </p>
+      </div>
+
+      <div class="attack-controls">
+        <button type="button" id="run-attack-btn" class="btn-primary">Run attack demo</button>
+        <p class="attack-isolation-note">
+          Runs on two temporary copies of <code>clean.duckdb</code> so the real audit history is never consumed.
+        </p>
+      </div>
+
+      <p id="attack-status" class="attack-status" role="status" aria-live="polite"></p>
+
+      <div id="attack-comparison" class="attack-split" aria-live="polite">
+        <div class="attack-col attack-col-exposed">
+          <h3 class="attack-col-title">Without auditor</h3>
+          <p class="attack-col-subtitle">Suppression rule (&lt; 10) only</p>
+          <ol id="attack-off-steps" class="attack-steps">
+            <li class="attack-step-empty">Run the demo to sweep legal HbA1c thresholds and attempt subtraction.</li>
+          </ol>
+          <div id="attack-off-verdict" class="attack-verdict" hidden></div>
+        </div>
+
+        <div class="attack-col attack-col-blocked">
+          <h3 class="attack-col-title">With auditor</h3>
+          <p class="attack-col-subtitle">Suppression plus Audit Expert basis</p>
+          <ol id="attack-on-steps" class="attack-steps">
+            <li class="attack-step-empty">Run the demo to replay the same sweep against the guarded basis.</li>
+          </ol>
+          <div id="attack-on-verdict" class="attack-verdict" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="how-it-works" class="band" aria-labelledby="how-heading">
+      <div class="section-intro">
+        <h2 id="how-heading">How it works</h2>
+        <p class="lead" id="dataset-summary">
+          Four raw CSVs move through in-memory cleaning and pseudonymisation into a single clean store.
+        </p>
+      </div>
+
+      <ol class="pipeline-ledger">
+        <li class="ledger-step">
+          <span class="step-num">01</span>
+          <div class="step-body">
+            <h3>Ingest and deduplicate</h3>
+            <p id="step-ingest-text">Validates required columns in memory, deduplicates exact raw rows first, and writes only line numbers and reason codes to <code>rejects.csv</code>.</p>
+          </div>
+        </li>
+        <li class="ledger-step">
+          <span class="step-num">02</span>
+          <div class="step-body">
+            <h3>Normalize dates, drugs, and units</h3>
+            <p id="step-normalize-text">Validates full ISO dates/timestamps without timezone shifts, maps brands and combinations to generic ingredients, and converts tabled lab units while keeping untabled multi-unit codes reported.</p>
+          </div>
+        </li>
+        <li class="ledger-step">
+          <span class="step-num">03</span>
+          <div class="step-body">
+            <h3>Pseudonymise and drop identifiers</h3>
+            <p id="step-privacy-text">Replaces patient IDs with HMAC-SHA256 pseudonyms, drops names, addresses, fine geography, birth dates, and death dates, and caps stored ages at 90+.</p>
+          </div>
+        </li>
+        <li class="ledger-step">
+          <span class="step-num">04</span>
+          <div class="step-body">
+            <h3>Query with suppression and auditing</h3>
+            <p id="step-audit-text">Serves counts only. Refuses cells under 10, near-complete complements, and any query vector that makes a single patient linearly solvable with prior answers.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div tabindex="0" role="region" aria-labelledby="accounting-caption" class="table-wrapper">
+        <table id="accounting-table" class="accounting-table">
+          <caption id="accounting-caption">Row accounting from run_report.json</caption>
+          <thead>
+            <tr>
+              <th scope="col">File</th>
+              <th scope="col">Read</th>
+              <th scope="col">Kept</th>
+              <th scope="col">Rejected</th>
+              <th scope="col">Deduplicated</th>
+              <th scope="col">Flagged</th>
+            </tr>
+          </thead>
+          <tbody id="accounting-tbody">
+            <tr>
+              <th scope="row">Loading</th>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p><strong>CohortGuard</strong> · Synthetic data only · Data credit: Coherent Data Set, MITRE, CC BY 4.0</p>
+      <a href="https://github.com/Kavya100206/cohortguard" rel="noopener noreferrer">GitHub repository</a>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
